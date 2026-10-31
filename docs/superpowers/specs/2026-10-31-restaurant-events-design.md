@@ -1,7 +1,7 @@
 # Restaurant Reservation with Event Registration and Ticketing System
 
 Date: 2026-10-31
-Status: Proposed design; architecture and package-focused scope confirmed, awaiting approval of this document.
+Status: Approved by the user. Unspecified refund timing cases require administrator review, as confirmed after approval.
 
 ## Intent and agreed scope
 
@@ -32,7 +32,7 @@ POS retains the Figma shell and sales layout, replacing food products with event
 | Role | Allowed actions |
 | --- | --- |
 | Customer | Manage own profile; read published packages/events; create, read, edit and cancel eligible own bookings; initiate own checkout; view own receipts and tickets. |
-| Staff | Read operational bookings and customer contact details needed for service; create walk-in package sales; confirm or complete bookings; record cash payments; validate and check in tickets; view own profile. No role management or accounting-wide access. |
+| Staff | Read operational bookings and customer contact details needed for service; create package sales for registered customers; confirm or complete bookings; record cash payments; validate and check in tickets; view own profile. No role management or accounting-wide access. |
 | Admin | Staff capabilities plus CRUD of packages, scheduled events and tables; manage booking overrides with audit reasons; view accounting; record event expenses; export reports; manage user roles and account access. |
 
 New accounts always receive Customer privileges. Role changes occur through an admin-only server operation and cannot be set through signup metadata or profile edits. Bootstrap the first administrator through an explicit documented trusted administrative step. Prevent removal or demotion of the final active administrator. Supabase Auth passwords remain managed by Supabase.
@@ -70,7 +70,7 @@ Snapshot package name, unit price and totals when a booking is created. Later pa
 
 ## POS, checkout and ticketing
 
-Staff choose a package/event, customer, date and guest count; the server calculates the price, saves the booking and accepts a cash payment or initiates PayMongo test checkout. Walk-ins are not supported; staff may create bookings only for registered customers with authenticated accounts. Such records are visible only to operational roles until explicitly linked through a verified process.
+Staff choose a package/event, registered customer, date and guest count; the server calculates the price, saves the booking and accepts a cash payment or initiates PayMongo test checkout. Walk-ins are not supported; staff may create bookings only for registered customers with authenticated accounts. Bookings are visible to their customer owner and authorized operational roles.
 
 PayMongo secret keys stay on the server. Checkouts are created server-side with trusted amounts and identifiers. Verify webhook signatures against the raw request body using current provider documentation; verify the provider payment belongs to the expected checkout and has the expected currency/amount. Browser return URLs never mark a booking paid. Repeated checkout requests and webhook deliveries must not double-record payment or issue duplicate tickets.
 
@@ -78,7 +78,7 @@ If a hold expires before payment succeeds, process the payment under a booking l
 
 Ticket QR codes contain an unguessable ticket identifier, not customer details. An authenticated staff/admin check-in operation checks event, payment, cancellation and ticket state and atomically marks the ticket used. A second scan reports already used. Printable tickets and receipts are accessible only to the owner or authorized operational roles.
 
-For paid reservations and event registrations, customers who cancel on the calendar day after booking receive a 100% refund, except when the cancellation falls within three calendar days before the scheduled date, when a 50% refund applies, or on the scheduled date itself, when no refund applies. Same-day cancellation takes precedence over all other refund rules. Calculate calendar dates in Asia/Manila and refund percentages against the amount paid. Cancellation timing outside these cases requires an explicit policy decision before implementation.
+For paid reservations and event registrations, customers who cancel on the calendar day after booking receive a 100% refund, except when the cancellation falls within three calendar days before the scheduled date, when a 50% refund applies, or on the scheduled date itself, when no refund applies. Scheduled-date cancellation takes precedence over all other refund rules. Calculate calendar dates in Asia/Manila and refund percentages against the amount paid. Other cancellation timing cases require administrator review; never silently assign a refund percentage to those cases.
 
 Refunds are recorded only after a confirmed provider refund or a staff-recorded cash refund with a reason. The initial UI supports cash refund recording and reconciliation of externally completed PayMongo refunds; automatic online refund initiation is outside this first build. Preserve the original payment and use linked adjustment records rather than deleting financial history.
 
