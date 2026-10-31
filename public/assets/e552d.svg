@@ -1,0 +1,9 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="1172" height="497" viewBox="0 0 1172 497" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Rectangle 15">
+<path d="M0 20C0 8.95429 8.95431 0 20 0H1152C1163.05 0 1172 8.95431 1172 20V477C1172 488.046 1163.05 497 1152 497H20C8.95433 497 0 488.046 0 477V20Z" fill="white"/>
+<mask id="stroke0_0_51" fill="white">
+<path d="M0 20C0 8.95429 8.95431 0 20 0H1152C1163.05 0 1172 8.95431 1172 20V477C1172 488.046 1163.05 497 1152 497H20C8.95433 497 0 488.046 0 477V20Z"/>
+</mask>
+<path d="M20 497H1152C1163.05 497 1172 488.046 1172 477V20C1172 8.95431 1163.05 0 1152 0H20C8.95431 0 0 8.95429 0 20V477C0 488.046 8.95433 497 20 497Z" stroke-width="2" stroke="#D9D9D9" mask="url(#stroke0_0_51)"/>
+</g>
+</svg>

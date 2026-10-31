@@ -178,3 +178,15 @@ The eight tasks cover the approved visual scope, roles, catalog CRUD, atomic res
 ## Execution handoff
 
 Recommended: Native execution in this chat. These tasks share transactional database and authentication interfaces; one implementer can keep those consistent, followed by an independent whole-change review. Subagent-driven execution is also available, with a fresh implementer and reviewer for each task, at greater context cost. Await the user's plan review and execution-method selection before implementation, as required by the writing-plans skill.
+
+## Execution record
+
+User approved this plan and authorized both execution approaches where applicable. Shared API/integration work was implemented directly; isolated database, frontend and payment work used subagents. The package-focused scope and registered-customer-only rule were preserved.
+
+- Tasks 1–6: implemented and verified with 65 unit/API/DOM tests, 11 real Supabase HTTP/role-view tests, and two rollback-only SQL suites. Database baseline `20261031141702_restaurant_core` is registered and matches the reproducible source schema.
+- Task 7: all planned role views and original assets implemented. Public home was inspected in the browser; full rendered desktop/mobile comparison remains limited by the browser automation URL-verification failure. All role view renderers/binders were exercised against actual API data.
+- Task 8: README, API guide, 50-request Postman collection, startup/admin/seed scripts and verification record supplied. Independent review produced actionable findings that were fixed with regressions, but ended before a complete final report; remaining review was performed by the author.
+- Real PayMongo delivery deferred by explicit user choice: online checkout remains disabled. Cash payments and accounting are verified.
+- Disposable QA users and records were removed. `.env` remains ignored and contains public connection values only; no secret payment/provider keys are configured.
+
+See `docs/verification.md` for actual evidence, decisions and verification limits. Unchecked original steps above are retained as the original checklist rather than retroactively asserting unperformed visual/provider/independent-review checks.
