@@ -70,13 +70,15 @@ Snapshot package name, unit price and totals when a booking is created. Later pa
 
 ## POS, checkout and ticketing
 
-Staff choose a package/event, customer, date and guest count; the server calculates the price, saves the booking and accepts a cash payment or initiates PayMongo test checkout. Staff may create a walk-in contact record with minimum required information without inventing an authenticated customer account. Such records are visible only to operational roles until explicitly linked through a verified process.
+Staff choose a package/event, customer, date and guest count; the server calculates the price, saves the booking and accepts a cash payment or initiates PayMongo test checkout. Walk-ins are not supported; staff may create bookings only for registered customers with authenticated accounts. Such records are visible only to operational roles until explicitly linked through a verified process.
 
 PayMongo secret keys stay on the server. Checkouts are created server-side with trusted amounts and identifiers. Verify webhook signatures against the raw request body using current provider documentation; verify the provider payment belongs to the expected checkout and has the expected currency/amount. Browser return URLs never mark a booking paid. Repeated checkout requests and webhook deliveries must not double-record payment or issue duplicate tickets.
 
 If a hold expires before payment succeeds, process the payment under a booking lock: restore confirmation only if capacity remains available; otherwise record the received payment and flag the booking for admin resolution/refund without overselling or issuing tickets. Prevent simultaneous cash and online collection from silently exceeding the balance; conflicting provider payments require an explicit reconciliation record.
 
 Ticket QR codes contain an unguessable ticket identifier, not customer details. An authenticated staff/admin check-in operation checks event, payment, cancellation and ticket state and atomically marks the ticket used. A second scan reports already used. Printable tickets and receipts are accessible only to the owner or authorized operational roles.
+
+For paid reservations and event registrations, customers who cancel on the calendar day after booking receive a 100% refund, except when the cancellation falls within three calendar days before the scheduled date, when a 50% refund applies, or on the scheduled date itself, when no refund applies. Same-day cancellation takes precedence over all other refund rules. Calculate calendar dates in Asia/Manila and refund percentages against the amount paid. Cancellation timing outside these cases requires an explicit policy decision before implementation.
 
 Refunds are recorded only after a confirmed provider refund or a staff-recorded cash refund with a reason. The initial UI supports cash refund recording and reconciliation of externally completed PayMongo refunds; automatic online refund initiation is outside this first build. Preserve the original payment and use linked adjustment records rather than deleting financial history.
 
