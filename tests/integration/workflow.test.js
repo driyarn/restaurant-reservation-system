@@ -47,7 +47,7 @@ test('real Supabase HTTP workflow, roles, concurrency and accounting', {skip:fix
     assert.equal(r.status,201,JSON.stringify(r.body));records.package=r.body.data.id;
     r=await api('admin','patch',`/packages/${records.package}`,{title:'QA Integration Package Updated'});assert.equal(r.status,200,JSON.stringify(r.body));
     r=await api('admin','post','/resources',{label:'QA Integration Room',kind:'private_room',location:'Test',capacity:2,active:true});assert.equal(r.status,201,JSON.stringify(r.body));records.resource=r.body.data.id;
-    const start=new Date(Date.now()+40*86400000),end=new Date(start.getTime()+2*3600000);
+    const start=new Date(Math.ceil((Date.now()+40*86400000)/900000)*900000),end=new Date(start.getTime()+2*3600000);
     r=await api('admin','post','/events',{package_id:records.package,resource_id:records.resource,title:'QA Integration Event',venue:'QA Room',starts_at:start.toISOString(),ends_at:end.toISOString(),capacity:1,published:true});
     assert.equal(r.status,201,JSON.stringify(r.body));records.event=r.body.data.id;records.starts_at=start.toISOString();
     const fresh=createApp({config});

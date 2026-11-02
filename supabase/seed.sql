@@ -12,6 +12,6 @@ on conflict(id) do nothing;
 -- Seed events intentionally use no exclusive resource; operational event publishing
 -- should use upsert_event so resource occupancy is maintained atomically.
 insert into public.events(id,package_id,title,venue,starts_at,ends_at,capacity,published) values
- ('72000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000002','Season Tasting — Development Event','Krusty Krab Dining Hall',((now() at time zone 'Asia/Manila')::date+14+time '18:00') at time zone 'Asia/Manila',((now() at time zone 'Asia/Manila')::date+14+time '20:00') at time zone 'Asia/Manila',30,true),
- ('72000000-0000-4000-8000-000000000002','70000000-0000-4000-8000-000000000001','Chef''s Table — Development Event','Krusty Krab Dining Hall',((now() at time zone 'Asia/Manila')::date+21+time '18:00') at time zone 'Asia/Manila',((now() at time zone 'Asia/Manila')::date+21+time '20:00') at time zone 'Asia/Manila',12,true)
+ ('72000000-0000-4000-8000-000000000001','70000000-0000-4000-8000-000000000002','Season Tasting','Krusty Krab Dining Hall',((now() at time zone 'Asia/Manila')::date+14+time '18:00') at time zone 'Asia/Manila',((now() at time zone 'Asia/Manila')::date+14+time '20:00') at time zone 'Asia/Manila',30,true),
+ ('72000000-0000-4000-8000-000000000002','70000000-0000-4000-8000-000000000001','Chef''s Table','Krusty Krab Dining Hall',((now() at time zone 'Asia/Manila')::date+21+time '18:00') at time zone 'Asia/Manila',((now() at time zone 'Asia/Manila')::date+21+time '20:00') at time zone 'Asia/Manila',12,true)
 on conflict(id) do nothing;

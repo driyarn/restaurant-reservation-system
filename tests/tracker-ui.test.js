@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {JSDOM} from 'jsdom';
+import {state,field,submit,utcDate} from '../public/js/core.js';
+import {bookingForm,reservationsView,bindReservations} from '../public/js/views/reservations.js';
+
+function setup(){
+ const dom=new JSDOM('<div id="app"></div><dialog id="dialog"></dialog><div id="notifications"></div>',{url:'https://example.com/'});
+ Object.assign(globalThis,{window:dom.window,document:dom.window.document,location:dom.window.location,history:dom.window.history,FormData:dom.window.FormData});
+ window.scrollTo=()=>{};const dialog=document.querySelector('dialog');dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;};
+ state.user={role:'customer',display_name:'Test Customer'};state.client=null;state.session=null;state.config={};
+ state.packages=[{id:'pkg',title:'Dinner',published:true,min_guests:4,max_guests:12,unit_price_centavos:100}];
+ state.resources=[{id:'small',label:'Table',active:true,capacity:6},{id:'large',label:'Room',active:true,capacity:20}];
+ state.events=[{id:'event',title:'Dinner evening',published:true,package_id:'pkg',capacity:30,starts_at:'2099-12-01T10:00:00Z',ends_at:'2099-12-01T12:00:00Z'}];
+ globalThis.fetch=async()=>Response.json({data:{events:[{event_id:'event',capacity:30,available_guests:3}],occupancy:[]}});
+ return dom;
+}
+function change(element,value){element.value=value;element.dispatchEvent(new window.Event('change',{bubbles:true}));}
+
+test('required select prompts cannot be reselected, optional empty choices remain usable',()=>{
+ const dom=setup();try{document.querySelector('#app').innerHTML=field('resource','Resource',{options:[{value:'',label:'Select a resource'},{value:'r',label:'Room'}]})+field('optional','Optional',{required:false,options:[{value:'',label:'None'}]});
+ assert.equal(document.querySelector('#f-resource option').disabled,true);assert.equal(document.querySelector('#f-resource').value,'');assert.equal(document.querySelector('#f-optional option').disabled,false);
+ }finally{dom.window.close();}
+});
+test('guest bounds follow selected resource and package on new and edited bookings',async()=>{
+ const dom=setup();try{await bookingForm({kind:'package',package_id:'pkg',resource_id:'small',guests:9});let f=document.querySelector('form');assert.equal(f.elements.guests.min,'4');assert.equal(f.elements.guests.max,'6');assert.equal(f.reportValidity(),false);
+ change(f.elements.resource_id,'large');assert.equal(f.elements.guests.max,'12');assert.equal(f.reportValidity(),false); // the date is still required
+ await bookingForm({id:'existing',kind:'table',resource_id:'small',guests:7,starts_at:'2099-12-01T10:00:00Z'});f=document.querySelector('form');assert.equal(f.elements.guests.max,'6');assert.equal(f.elements.guests.validity.rangeOverflow,true);
+ }finally{dom.window.close();}
+});
+test('event guests use remaining availability and edits include their existing places',async()=>{
+ const dom=setup();try{await bookingForm({kind:'event',event_id:'event',guests:4});let f=document.querySelector('form');assert.equal(f.elements.guests.min,'1');assert.equal(f.elements.guests.max,'3');assert.equal(f.elements.guests.validity.rangeOverflow,true);
+ await bookingForm({id:'existing',kind:'event',event_id:'event',guests:5,status:'pending'});f=document.querySelector('form');assert.equal(f.elements.guests.max,'8');
+ }finally{dom.window.close();}
+});
+test('date inputs and JS submissions accept only quarter-hour times',async()=>{
+ const dom=setup();try{await bookingForm({kind:'table',resource_id:'small'});const time=document.querySelector('[name="starts_at"]');assert.equal(time.step,'900');assert.equal(Number(time.min.slice(14,16))%15,0);
+ document.querySelector('#app').innerHTML='<form>'+field('time','Time',{type:'datetime-local',value:'2099-01-01T09:07'})+'<div data-form-error hidden></div><button type="submit">Save</button></form>';let saved=false;const f=document.querySelector('#app form');f.reportValidity=()=>true;await submit(f,()=>{saved=true;});assert.equal(saved,false);assert.match(f.textContent,/15.minute/i);assert.throws(()=>utcDate('2099-01-01T09:07'),/15.minute/i);const corrected=f.elements.time;corrected.value='2099-01-01T09:15';corrected.dispatchEvent(new window.Event('input',{bubbles:true}));assert.equal(corrected.checkValidity(),true);await submit(f,()=>{saved=true;});assert.equal(saved,true);
+ }finally{dom.window.close();}
+});
+test('status prompt is disabled and clear filter restores every reservation',async()=>{
+ const dom=setup();try{globalThis.fetch=async()=>Response.json({data:[{id:'a',kind:'table',status:'pending',guests:1},{id:'b',kind:'table',status:'confirmed',guests:1}]});document.querySelector('#app').innerHTML=await reservationsView();bindReservations();const filter=document.querySelector('#booking-status');change(filter,'pending');assert.equal(document.querySelectorAll('#bookings-list tbody tr').length,1);assert.equal(filter.options[0].text,'Filter by status');assert.equal(filter.options[0].disabled,true);document.querySelector('#clear-booking-status').click();assert.equal(filter.value,'');assert.equal(document.querySelectorAll('#bookings-list tbody tr').length,2);}finally{dom.window.close();}
+});
+test('ticket navigation asset draws a ticket instead of a bounding rectangle',async()=>{
+ const svg=await readFile(new URL('../public/assets/cc8d6.svg',import.meta.url),'utf8');assert.match(svg,/viewBox="0 0 16 16"/);assert.match(svg,/<path/);assert.doesNotMatch(svg,/id="Bounding box"/);
+});
+
+test('failed auth callbacks are consumed once and notices clear on navigation',async()=>{
+ const dom=setup();try{
+ history.replaceState(null,'','/?error=access_denied&error_description=Expired#/signin');state.user=null;
+ window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null},error:new Error('Expired callback')}),onAuthStateChange:()=>{}}})};
+ globalThis.fetch=async()=>Response.json({data:{supabaseUrl:'https://project.supabase.co',supabasePublishableKey:'test'}});
+ const timer=globalThis.setTimeout;globalThis.setTimeout=(fn,ms,...args)=>{const handle=timer(fn,ms,...args);handle.unref?.();return handle;};
+ try{await import('../public/js/app.js?tracker-auth');await new Promise(resolve=>setImmediate(resolve));}finally{globalThis.setTimeout=timer;}
+ assert.equal(location.search,'');assert.equal(location.hash,'#/signin');assert.match(document.querySelector('#notifications').textContent,/Expired callback/);
+ location.hash='/forgot';window.dispatchEvent(new window.HashChangeEvent('hashchange'));await new Promise(resolve=>setImmediate(resolve));assert.equal(document.querySelector('#notifications').textContent,'');
+ }finally{dom.window.close();}
+});
