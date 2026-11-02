@@ -28,8 +28,11 @@ test('reservation time choices are fixed quarter hours rather than a native time
  const f=document.querySelector('form');const times=f.elements.starts_time;
  assert.ok(times,'fixed time select exists');assert.equal(times.tagName,'SELECT');
  const values=[...times.options].map(o=>o.value).filter(Boolean);
- assert.equal(values.length,96);assert.deepEqual(values.slice(0,5),['00:00','00:15','00:30','00:45','01:00']);assert.equal(values.at(-1),'23:45');
- change(f.elements.starts_date,'2099-12-01');change(times,'09:15');assert.equal(f.elements.starts_at.value,'2099-12-01T09:15');
+ assert.equal(values.length,45);assert.deepEqual(values.slice(0,5),['12:00','12:15','12:30','12:45','13:00']);assert.equal(values.at(-1),'23:00');
+ const labels=[...times.options].filter(o=>o.value).map(o=>o.text);assert.equal(labels[0],'12:00 PM');assert.equal(labels[4],'1:00 PM');assert.equal(labels.at(-1),'11:00 PM');
+ change(f.elements.starts_date,'2099-12-01');change(times,'13:15');assert.equal(f.elements.starts_at.value,'2099-12-01T13:15');
+ await bookingForm({id:'old',kind:'table',resource_id:'small',guests:2,starts_at:'2099-12-01T01:15:00Z'});
+ const old=document.querySelector('form');assert.equal(old.elements.starts_at.value,'2099-12-01T09:15');assert.equal(old.elements.starts_time.required,false);assert.equal(old.checkValidity(),true);
  }finally{dom.window.close();}
 });
 test('required and reservation-status prompts are hidden from dropdown choices',async()=>{

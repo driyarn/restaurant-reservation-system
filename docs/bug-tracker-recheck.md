@@ -18,3 +18,7 @@ Native datetime picker menus did not consistently honor a 900-second step. Reser
 Required dropdown prompts and the reservation status prompt are both hidden and disabled, so they remain useful initial labels without appearing in the menu choices. Optional meaningful None choices and the separate Clear status filter remain available.
 
 Validation: 86 tests passed with no failures, including failing-before-fix tests for fixed time choices and hidden prompts. Existing legacy-time and filter-reset regressions still pass. These changes need tester retest in the target browser.
+
+### Bug 5: requested hours and display format
+
+The latest tracker note specifies noon through 11 PM. The reservation select now contains exactly 45 quarter-hour choices, inclusive of 12:00 PM and 11:00 PM, with 12-hour labels and unchanged 24-hour underlying values. Unchanged existing times outside that window remain editable without silently changing their timestamps. Tests verify endpoints, labels, option count, selection conversion and legacy preservation. Full suite: 86 passed.
