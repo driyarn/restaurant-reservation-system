@@ -23,6 +23,21 @@ test('required select prompts cannot be reselected, optional empty choices remai
  assert.equal(document.querySelector('#f-resource option').disabled,true);assert.equal(document.querySelector('#f-resource').value,'');assert.equal(document.querySelector('#f-optional option').disabled,false);
  }finally{dom.window.close();}
 });
+test('reservation time choices are fixed quarter hours rather than a native time picker',async()=>{
+ const dom=setup();try{await bookingForm({kind:'table',resource_id:'small'});
+ const f=document.querySelector('form');const times=f.elements.starts_time;
+ assert.ok(times,'fixed time select exists');assert.equal(times.tagName,'SELECT');
+ const values=[...times.options].map(o=>o.value).filter(Boolean);
+ assert.equal(values.length,96);assert.deepEqual(values.slice(0,5),['00:00','00:15','00:30','00:45','01:00']);assert.equal(values.at(-1),'23:45');
+ change(f.elements.starts_date,'2099-12-01');change(times,'09:15');assert.equal(f.elements.starts_at.value,'2099-12-01T09:15');
+ }finally{dom.window.close();}
+});
+test('required and reservation-status prompts are hidden from dropdown choices',async()=>{
+ const dom=setup();try{document.querySelector('#app').innerHTML=field('choice','Choice',{options:[{value:'',label:'Choose'},{value:'valid',label:'Valid'}]});
+ assert.equal(document.querySelector('option').hidden,true);
+ globalThis.fetch=async()=>Response.json({data:[]});document.querySelector('#app').innerHTML=await reservationsView();assert.equal(document.querySelector('#booking-status option').hidden,true);
+ }finally{dom.window.close();}
+});
 test('guest bounds follow selected resource and package on new and edited bookings',async()=>{
  const dom=setup();try{await bookingForm({kind:'package',package_id:'pkg',resource_id:'small',guests:9});let f=document.querySelector('form');assert.equal(f.elements.guests.min,'4');assert.equal(f.elements.guests.max,'6');assert.equal(f.reportValidity(),false);
  change(f.elements.resource_id,'large');assert.equal(f.elements.guests.max,'12');assert.equal(f.reportValidity(),false); // the date is still required

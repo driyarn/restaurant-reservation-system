@@ -10,3 +10,11 @@ Findings were treated as review data, checked against current source and regress
 - 10: Accounting SVG was still a filled bounding rectangle and is fixed. Ticketing already shares the corrected ticket glyph across roles, so no redundant Ticketing change was made.
 
 Validation on bug-fix branch: 84 unit/API/DOM tests pass, including two newly failing-before-fix cases for legacy datetime editing and the Accounting glyph. New fixes await tester retest; Google login still requires hosted provider setup.
+
+## Follow-up for reopened bugs 5, 7 and 9
+
+Native datetime picker menus did not consistently honor a 900-second step. Reservation forms now show a date field and a fixed select containing 96 quarter-hour times (00:00 through 23:45). The existing timestamp remains the API value; unchanged legacy times are preserved, and a changed time must be selected from the new list.
+
+Required dropdown prompts and the reservation status prompt are both hidden and disabled, so they remain useful initial labels without appearing in the menu choices. Optional meaningful None choices and the separate Clear status filter remain available.
+
+Validation: 86 tests passed with no failures, including failing-before-fix tests for fixed time choices and hidden prompts. Existing legacy-time and filter-reset regressions still pass. These changes need tester retest in the target browser.
