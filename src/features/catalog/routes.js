@@ -16,7 +16,8 @@ export function catalogRoutes(clients) {
       const db=req.db || clients?.anonymous;
       if(!db)throw new AppError(503,'NOT_CONFIGURED','Supabase is not configured.');
       const {limit,offset}=paging(req.query);
-      let q=db.from(table).select(table==='events'?'*,packages(*),resources(*)':'*',{count:'exact'}).eq('archived',false).order(table==='events'?'starts_at':'created_at',{ascending:table==='events'}).range(offset,offset+limit-1);
+      let q=db.from(table).select(table==='events'?'*,packages(*),resources(*)':'*',{count:'exact'}).order(table==='events'?'starts_at':'created_at',{ascending:table==='events'}).range(offset,offset+limit-1);
+      if(req.actor?.role!=='admin'||req.query.include_archived!=='true')q=q.eq('archived',false);
       if(req.actor?.role!=='admin')q=q.eq(table==='resources'?'active':'published',true);
       const result=await q;const data=unwrap(result);
       res.json({data,meta:{total:result.count,limit,offset}});
