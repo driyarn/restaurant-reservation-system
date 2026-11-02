@@ -46,6 +46,26 @@ test('ticket navigation asset draws a ticket instead of a bounding rectangle',as
  const svg=await readFile(new URL('../public/assets/cc8d6.svg',import.meta.url),'utf8');assert.match(svg,/viewBox="0 0 16 16"/);assert.match(svg,/<path/);assert.doesNotMatch(svg,/id="Bounding box"/);
 });
 
+test('legacy reservation time is preserved on notes-only edit but changed times use quarter hours',async()=>{
+ const dom=setup();try{
+ let patch;
+ globalThis.fetch=async(url,options={})=>{if(options.method==='PATCH'){patch=JSON.parse(options.body);return Response.json({data:{id:'existing'}});}return Response.json({data:{events:[],occupancy:[]}});};
+ await bookingForm({id:'existing',kind:'table',resource_id:'small',guests:2,starts_at:'2099-12-01T01:07:23Z'});
+ let f=document.querySelector('form');let time=f.elements.starts_at;
+ assert.equal(time.checkValidity(),true);
+ f.elements.notes.value='Changed notes';f.requestSubmit();await new Promise(resolve=>setImmediate(resolve));
+ assert.ok(patch,'notes-only edit must submit');assert.equal(Object.hasOwn(patch,'starts_at'),false);
+ await bookingForm({id:'existing',kind:'table',resource_id:'small',guests:2,starts_at:'2099-12-01T01:07:23Z'});
+ f=document.querySelector('form');time=f.elements.starts_at;patch=undefined;
+ change(time,'2099-12-01T09:08');f.requestSubmit();await new Promise(resolve=>setImmediate(resolve));assert.equal(patch,undefined);
+ change(time,'2099-12-01T09:15');f.requestSubmit();await new Promise(resolve=>setImmediate(resolve));assert.equal(patch.starts_at,'2099-12-01T01:15:00.000Z');
+ }finally{dom.window.close();}
+});
+test('accounting navigation uses a chart glyph rather than a filled bounding box',async()=>{
+ const svg=await readFile(new URL('../public/assets/9aaae.svg',import.meta.url),'utf8');
+ assert.match(svg,/<path/);assert.doesNotMatch(svg,/id="Bounding box"/);
+});
+
 test('failed auth callbacks are consumed once and notices clear on navigation',async()=>{
  const dom=setup();try{
  history.replaceState(null,'','/?error=access_denied&error_description=Expired#/signin');state.user=null;
