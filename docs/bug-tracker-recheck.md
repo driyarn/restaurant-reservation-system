@@ -44,3 +44,10 @@ Native scrollbar appearance and responsive visual spacing still need tester brow
 - 25: Added a confirmed admin-only Unarchive action for packages, events and resources, with a validated reason and audit entry. Records return as drafts or inactive resources for review before reopening sales. Historical event dates and relationships remain unchanged, and no resource occupancy is recreated. Removed the catalog Status label's bottom margin so its select and the Add button align.
 
 Validation: 104 unit/API/DOM tests passed. A live development-database rollback test verifies all three restore types, preserved event history, audit entries and staff/customer access restrictions. Migration `20261103135528_unarchive_catalog_records.sql` is applied; no test identities remain. Computer Use stopped because it could not determine Chrome's current URL with enough confidence, so browser visual verification remains pending. Both reports are Fixed - needs retest.
+
+## Bugs 26 and 27 — November 3, 2026
+
+- 26: Admin/staff Reservations now uses one main header with the retained detailed description and a New reservation button. The header action opens the existing booking form, and the header can wrap on narrow screens.
+- 27: Reservation dates use fixed 32px square cells, so filled markers remain circles. Added the Figma Reserved/Available legend with filled/outlined green markers (staff reference `826:11153`). Booking-form availability checks remain authoritative.
+
+Validation: Four new admin/staff regressions failed before the fix, then passed. Full suite: 108 tests passed. The running local server serves the updated files; code review and `git diff --check` passed. Browser visual retest remains pending.

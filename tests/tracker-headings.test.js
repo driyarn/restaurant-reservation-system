@@ -29,6 +29,17 @@ for(const role of ['admin','staff']){
    assert.equal(document.querySelector('.topbar p').textContent,'Create an event package sale for a registered customer');
   }finally{dom.window.close();}
  });
+ test(`${role} Reservations has one header and a working header booking action`,async()=>{
+  const dom=await page('reservations',role);try{
+   assert.equal([...document.querySelectorAll('h1,h2')].filter(e=>e.textContent==='Reservations').length,1);
+   assert.equal(document.querySelector('.topbar p').textContent,'Manage guest arrivals, requests and bookings');
+   const button=document.querySelector('.topbar #header-reservation');assert.ok(button,'New reservation belongs to the page header');
+   assert.match(button.textContent,/new reservation/i);
+   document.querySelector('dialog').showModal=()=>document.querySelector('dialog').open=true;
+   button.click();for(let i=0;i<20&&!document.querySelector('dialog form');i++)await new Promise(resolve=>setImmediate(resolve));
+   assert.ok(document.querySelector('dialog form'),'header action opens the booking form');
+  }finally{dom.window.close();}
+ });
 }
 test('admin catalog has one management heading, detailed description and add action',async()=>{
  const dom=await page('catalog','admin');try{
