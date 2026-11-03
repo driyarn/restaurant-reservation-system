@@ -1,4 +1,11 @@
 @font-face {
+  font-family: 'Waterfall';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/assets/fonts/waterfall.ttf) format('truetype');
+}
+@font-face {
   font-family: 'Beau Rivage';
   font-style: normal;
   font-weight: 400;
