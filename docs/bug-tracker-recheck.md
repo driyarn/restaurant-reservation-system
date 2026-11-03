@@ -22,3 +22,32 @@ Validation: 86 tests passed with no failures, including failing-before-fix tests
 ### Bug 5: requested hours and display format
 
 The latest tracker note specifies noon through 11 PM. The reservation select now contains exactly 45 quarter-hour choices, inclusive of 12:00 PM and 11:00 PM, with 12-hour labels and unchanged 24-hour underlying values. Unchanged existing times outside that window remain editable without silently changing their timestamps. Tests verify endpoints, labels, option count, selection conversion and legacy preservation. Full suite: 86 passed.
+
+## Bugs 14, 16 and 18–25 — November 3, 2026
+
+All ten reports were valid against the current source. Changes are limited to the requested issues:
+
+- 14: Rounded dialog shell clips its internal scrolling body; the header stays visible.
+- 16: Password fields have accessible eye controls that toggle visibility without changing values, autocomplete or submission.
+- 18: Upcoming-event capacity badges no longer stretch vertically.
+- 19–21: POS and Catalog use one shell heading with the retained detailed descriptions; staff/admin profiles greet the user's first name. Headers grow when text wraps.
+- 22–24: Resource kinds, Cash transaction category and user roles display initial capitals while stored values remain unchanged.
+- 25: Admin Catalog adds Active/Archived/All filtering and archived record editing. Archived offerings stay out of shared booking/POS selectors. Archived events allow title, venue and capacity corrections while retaining historical schedule, associations and archive state.
+
+Validation: 100 unit/API/DOM tests pass; `git diff --check` passes. A live development-database transaction verifies authenticated admin archive edits, preserved historical event state, no occupancy recreation, rejected republication and denied customer access, then rolls back all fixtures. Two migrations were applied and their filenames aligned with remote migration history. The second corrects a PL/pgSQL name ambiguity caught by the live test. No test identities remain.
+
+Native scrollbar appearance and responsive visual spacing still need tester browser retest. Tracker statuses are Fixed - needs retest; no browser pixel verification is claimed.
+
+## Bugs 13 and 25 — November 3, 2026 follow-up
+
+- 13: Customer Upcoming events now always includes a non-interactive blurred image card labeled “More events coming soon”, alongside any published event cards. It reuses the Figma image asset `/assets/a41d2.png` from article `360:6559` / image `828:4514`, with the reference 15px blur. Real event booking actions remain intact.
+- 25: Added a confirmed admin-only Unarchive action for packages, events and resources, with a validated reason and audit entry. Records return as drafts or inactive resources for review before reopening sales. Historical event dates and relationships remain unchanged, and no resource occupancy is recreated. Removed the catalog Status label's bottom margin so its select and the Add button align.
+
+Validation: 104 unit/API/DOM tests passed. A live development-database rollback test verifies all three restore types, preserved event history, audit entries and staff/customer access restrictions. Migration `20261103135528_unarchive_catalog_records.sql` is applied; no test identities remain. Computer Use stopped because it could not determine Chrome's current URL with enough confidence, so browser visual verification remains pending. Both reports are Fixed - needs retest.
+
+## Bugs 26 and 27 — November 3, 2026
+
+- 26: Admin/staff Reservations now uses one main header with the retained detailed description and a New reservation button. The header action opens the existing booking form, and the header can wrap on narrow screens.
+- 27: Reservation dates use fixed 32px square cells, so filled markers remain circles. Added the Figma Reserved/Available legend with filled/outlined green markers (staff reference `826:11153`). Booking-form availability checks remain authoritative.
+
+Validation: Four new admin/staff regressions failed before the fix, then passed. Full suite: 108 tests passed. The running local server serves the updated files; code review and `git diff --check` passed. Browser visual retest remains pending.

@@ -16,7 +16,8 @@ export function catalogRoutes(clients) {
       const db=req.db || clients?.anonymous;
       if(!db)throw new AppError(503,'NOT_CONFIGURED','Supabase is not configured.');
       const {limit,offset}=paging(req.query);
-      let q=db.from(table).select(table==='events'?'*,packages(*),resources(*)':'*',{count:'exact'}).eq('archived',false).order(table==='events'?'starts_at':'created_at',{ascending:table==='events'}).range(offset,offset+limit-1);
+      let q=db.from(table).select(table==='events'?'*,packages(*),resources(*)':'*',{count:'exact'}).order(table==='events'?'starts_at':'created_at',{ascending:table==='events'}).range(offset,offset+limit-1);
+      if(req.actor?.role!=='admin'||req.query.include_archived!=='true')q=q.eq('archived',false);
       if(req.actor?.role!=='admin')q=q.eq(table==='resources'?'active':'published',true);
       const result=await q;const data=unwrap(result);
       res.json({data,meta:{total:result.count,limit,offset}});
@@ -41,6 +42,11 @@ export function catalogRoutes(clients) {
         data=await command(req,'upsert_event',{...old,...body,id});
       }else data=unwrap(await req.db.from(table).update(body).eq('id',id).select().single());
       res.json({data});
+    });
+    router.post(`/${table}/:id/unarchive`,requireRole('admin'),async(req,res)=>{
+      const id=parse(uuid,req.params.id);
+      const {reason}=parse(z.object({reason:text(1000).min(3)}).strict(),req.body);
+      res.json({data:await command(req,'unarchive_record',{table,id,reason})});
     });
     router.delete(`/${table}/:id`,requireRole('admin'),async(req,res)=>res.json({data:await command(req,'archive_record',{table,id:parse(uuid,req.params.id),reason:'Archived from catalog management'})}));
   }
