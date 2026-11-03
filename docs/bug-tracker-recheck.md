@@ -37,3 +37,10 @@ All ten reports were valid against the current source. Changes are limited to th
 Validation: 100 unit/API/DOM tests pass; `git diff --check` passes. A live development-database transaction verifies authenticated admin archive edits, preserved historical event state, no occupancy recreation, rejected republication and denied customer access, then rolls back all fixtures. Two migrations were applied and their filenames aligned with remote migration history. The second corrects a PL/pgSQL name ambiguity caught by the live test. No test identities remain.
 
 Native scrollbar appearance and responsive visual spacing still need tester browser retest. Tracker statuses are Fixed - needs retest; no browser pixel verification is claimed.
+
+## Bugs 13 and 25 — November 3, 2026 follow-up
+
+- 13: Customer Upcoming events now always includes a non-interactive blurred image card labeled “More events coming soon”, alongside any published event cards. It reuses the Figma image asset `/assets/a41d2.png` from article `360:6559` / image `828:4514`, with the reference 15px blur. Real event booking actions remain intact.
+- 25: Added a confirmed admin-only Unarchive action for packages, events and resources, with a validated reason and audit entry. Records return as drafts or inactive resources for review before reopening sales. Historical event dates and relationships remain unchanged, and no resource occupancy is recreated. Removed the catalog Status label's bottom margin so its select and the Add button align.
+
+Validation: 104 unit/API/DOM tests passed. A live development-database rollback test verifies all three restore types, preserved event history, audit entries and staff/customer access restrictions. Migration `20261103135528_unarchive_catalog_records.sql` is applied; no test identities remain. Computer Use stopped because it could not determine Chrome's current URL with enough confidence, so browser visual verification remains pending. Both reports are Fixed - needs retest.

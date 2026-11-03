@@ -43,6 +43,11 @@ export function catalogRoutes(clients) {
       }else data=unwrap(await req.db.from(table).update(body).eq('id',id).select().single());
       res.json({data});
     });
+    router.post(`/${table}/:id/unarchive`,requireRole('admin'),async(req,res)=>{
+      const id=parse(uuid,req.params.id);
+      const {reason}=parse(z.object({reason:text(1000).min(3)}).strict(),req.body);
+      res.json({data:await command(req,'unarchive_record',{table,id,reason})});
+    });
     router.delete(`/${table}/:id`,requireRole('admin'),async(req,res)=>res.json({data:await command(req,'archive_record',{table,id:parse(uuid,req.params.id),reason:'Archived from catalog management'})}));
   }
   router.get('/availability',async(req,res)=>{
