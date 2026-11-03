@@ -13,6 +13,8 @@ npm.cmd start
 
 Open [http://localhost:3000](http://localhost:3000). This checkout's ignored `.env` already contains the provisioned development Supabase URL and publishable key. On another machine, copy `.env.example` to `.env` and set your project values. No in-memory database fallback is used.
 
+While developing, use `npm.cmd run dev` so backend changes restart the server automatically. If you use `npm.cmd start`, stop and restart it after pulling backend updates, then refresh the browser. A browser refresh alone can load new buttons while the old server still returns “This API endpoint does not exist” for their routes.
+
 The connected project is `restaurant-events` (`fcjjpywssysclmntbdqh`, Singapore), in your selected organization. Schema, access policies, transactional functions and development catalog have been applied. The baseline migration is registered as `20261031141702_restaurant_core`; do not replay the initial schema on this existing project.
 
 ## Accounts and the first administrator
