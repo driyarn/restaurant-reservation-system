@@ -58,3 +58,10 @@ Validation: Four new admin/staff regressions failed before the fix, then passed.
 - 12: Replaced generic assistance copy with the Figma contact card from `201:187`: Get in Touch, address, phone, email, hours, social artwork and message fields. No Contact blur is applied. Required fields and lengths are validated; Send prepares an encoded email draft for review in the visitor's email app, with explicit guidance and no claim of direct delivery. No mail service or new database storage was introduced.
 
 Validation: Focused tests reproduced the missing content before implementation; six About/Contact tests now pass. Full suite: 114 passed. All 22 page assets/modules are served successfully by the running local server, with valid font and stylesheet links. Code review and `git diff --check` passed. Browser visual retest remains pending; no pixel-perfect match is claimed.
+
+## Bugs 11 and 12 — November 4, 2026 follow-up
+
+- 11: Changed the heading to “Who we are” and removed rotation from the Our Story divider.
+- 12: Added the Contact Us browser title. Contact now reuses Home's existing hero template as an inert, decorative backdrop, preserving its responsive image framing independently of the contact form's height. Home's output remains unchanged.
+
+Validation: 114 tests passed, plus a route/title check and code review. In-app browser verification at 1280×720 confirmed the new heading, horizontal divider, correct Contact title, and matching Home/Contact hero heights (715.5625px) and centered image positions. Screenshots are stored in ignored `.superpowers/about-followup.png` and `.superpowers/contact-followup.png`. Both reports await tester retest.

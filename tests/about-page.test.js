@@ -17,7 +17,7 @@ test('the public About route renders the complete design page',()=>{
 test('About visitors can read the complete experience, story, and closing message', () => {
   const document = new JSDOM(aboutView()).window.document;
   assert.deepEqual([...document.querySelectorAll('h2, h3')].map(node => node.textContent.trim()), [
-    'Who are we', 'THE ATMOSPHERE', 'THE FOOD', 'THE BEVERAGE', 'Our Story', 'WE MAKE EVERY MOMENT SPECIAL'
+    'Who we are', 'THE ATMOSPHERE', 'THE FOOD', 'THE BEVERAGE', 'Our Story', 'WE MAKE EVERY MOMENT SPECIAL'
   ]);
   for (const text of [
     'Everything you want to know', 'We aim to inspire',

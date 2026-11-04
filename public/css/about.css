@@ -54,7 +54,7 @@
 .about-page .about-story-copy { background: white; color: #173f35; padding: 11px 7.2% 50px 6.57%; }
 .about-page .about-story h2 { font-size: clamp(60px, 6.944vw, 100px); line-height: 1.29; text-align: center; color: #083c32; }
 .about-page .about-story-subtitle { position: relative; text-align: center; margin: -17px 0 24px; }
-.about-page .about-story-subtitle img { display: block; position: absolute; left: 50%; top: 16px; transform: translateX(-50%) rotate(.6deg); }
+.about-page .about-story-subtitle img { display: block; position: absolute; left: 50%; top: 16px; transform: translateX(-50%); }
 .about-page .about-story .about-script { font-size: 50px; line-height: 1.1; }
 .about-page .about-story-copy > p { font-size: 25px; font-weight: 700; line-height: 1; text-align: justify; min-height: 181px; margin-bottom: 51px; }
 .about-page .about-story-copy > p:nth-last-child(2) { margin-bottom: 20px; }

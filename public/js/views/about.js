@@ -5,7 +5,7 @@ export function aboutView() {
       <h1 id="about-title">About Us</h1>
     </section>
     <section class="about-introduction" aria-labelledby="about-who">
-      <h2 id="about-who">Who are we</h2>
+      <h2 id="about-who">Who we are</h2>
       <img class="about-intro-rule" src="/assets/de63c.svg" alt="">
       <p class="about-script">Everything you want to know</p>
     </section>
