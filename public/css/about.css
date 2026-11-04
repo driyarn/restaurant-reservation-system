@@ -1,0 +1,120 @@
+.about-page {
+  background: #0f3d34;
+  color: white;
+  overflow: hidden;
+  font-family: 'Playfair Display', Georgia, serif;
+}
+.about-page h1, .about-page h2, .about-page h3, .about-page p { margin: 0; }
+.about-page h1, .about-page h2, .about-page h3 { font-weight: 700; }
+.about-page .about-hero {
+  height: 565px;
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  isolation: isolate;
+  overflow: hidden;
+  background: #0f3d34;
+}
+.about-page .about-hero-photo {
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 807px;
+  object-fit: cover;
+  opacity: .75;
+  filter: blur(2.5px);
+}
+.about-page .about-hero h1 {
+  margin-top: 161px;
+  font-size: clamp(64px, 8.333vw, 120px);
+  line-height: 1.125;
+  text-shadow: 0 4px 10px black;
+}
+.about-page .about-introduction { height: 335px; padding: 12px 20px 0; text-align: center; }
+.about-page .about-introduction h2 { font-size: clamp(56px, 6.944vw, 100px); line-height: 1.35; text-shadow: 0 4px 10px #0008; }
+.about-page .about-intro-rule { display: block; margin: 11px auto 0; }
+.about-page .about-script { font-family: 'Waterfall', 'Beau Rivage', cursive; font-weight: 400; line-height: 1; text-shadow: 0 4px 10px #0008; }
+.about-page .about-introduction .about-script { font-size: clamp(50px, 6.944vw, 100px); }
+.about-page .about-experiences {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px;
+  padding: 0 5.833333% 46px;
+  min-height: 590px;
+}
+.about-page .about-experience-photo { height: 300px; position: relative; overflow: hidden; border: 1px solid black; box-shadow: 0 4px 10px black; }
+.about-page .about-experience-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.about-page .about-atmosphere img { position: absolute; top: -84.11%; left: .07%; height: 204.76%; object-fit: fill; }
+.about-page .about-experience h3 { font-size: 25px; line-height: 1; margin: 32px 0 25px; text-align: center; text-shadow: 0 4px 10px #0008; }
+.about-page .about-experience p { font-size: 20px; font-weight: 700; line-height: 1; text-align: justify; margin: 0 15px; text-shadow: 0 4px 10px #0008; }
+.about-page .about-story { display: grid; grid-template-columns: 51.805556% minmax(0, 1fr); min-height: 923px; }
+.about-page .about-story-copy { background: white; color: #173f35; padding: 11px 7.2% 50px 6.57%; }
+.about-page .about-story h2 { font-size: clamp(60px, 6.944vw, 100px); line-height: 1.29; text-align: center; color: #083c32; }
+.about-page .about-story-subtitle { position: relative; text-align: center; margin: -17px 0 24px; }
+.about-page .about-story-subtitle img { display: block; position: absolute; left: 50%; top: 16px; transform: translateX(-50%); }
+.about-page .about-story .about-script { font-size: 50px; line-height: 1.1; }
+.about-page .about-story-copy > p { font-size: 25px; font-weight: 700; line-height: 1; text-align: justify; min-height: 181px; margin-bottom: 51px; }
+.about-page .about-story-copy > p:nth-last-child(2) { margin-bottom: 20px; }
+.about-page .about-story-copy > p:last-child { min-height: 0; margin-bottom: 0; }
+.about-page .about-story-photo { position: relative; overflow: hidden; }
+.about-page .about-story-photo img { display: block; position: absolute; top: 0; left: 0; width: 100%; height: auto; min-height: 100%; object-fit: cover; object-position: center top; }
+.about-page .about-moments { position: relative; min-height: 493px; display: grid; grid-template-columns: 50.35% minmax(0, 1fr); }
+.about-page .about-moments-photo { position: absolute; left: -13.294%; top: -162.25px; width: 63.165%; height: 655.123px; overflow: hidden; transform: rotate(-.15deg); }
+.about-page .about-moments-photo img { display: block; width: 101.12%; height: 145.62%; }
+.about-page .about-moments-copy { grid-column: 2; padding: 88px 21px 9px 0; text-shadow: 0 4px 10px #0008; }
+.about-page .about-moments h2 { font-size: clamp(32px, 3.472vw, 50px); font-weight: 900; line-height: 1.16; margin-bottom: 47px; }
+.about-page .about-moments blockquote { font-size: clamp(28px, 2.778vw, 40px); line-height: 1; max-width: 573px; margin: 0 0 59px; text-align: justify; }
+.about-page .about-signature { font-family: 'Satisfy', cursive; color: #c8a96a; font-size: 50px; line-height: 1.38; text-align: right; text-shadow: 0 4px 10px black; }
+@media (min-width: 1600px) {
+  .about-page .about-experience-photo { height: auto; aspect-ratio: 4 / 3; }
+  .about-page .about-experiences { padding-bottom: 70px; }
+}
+@media (max-width: 1100px) {
+  .about-page .about-experiences { gap: 24px; padding-inline: 4%; }
+  .about-page .about-experience-photo { height: auto; aspect-ratio: 4 / 3; }
+  .about-page .about-experience h3 { font-size: 22px; }
+  .about-page .about-experience p { font-size: 18px; line-height: 1.2; margin-inline: 4px; }
+  .about-page .about-story-copy > p { font-size: 22px; line-height: 1.15; min-height: 0; margin-bottom: 35px; }
+  .about-page .about-story-subtitle { margin-top: 0; }
+  .about-page .about-story-photo img { height: 100%; object-fit: cover; }
+}
+@media (max-width: 800px) {
+  .about-page .about-hero { height: 400px; }
+  .about-page .about-hero-photo { height: 570px; }
+  .about-page .about-hero h1 { margin-top: 120px; }
+  .about-page .about-introduction { height: auto; padding: 30px 20px 65px; }
+  .about-page .about-introduction .about-script { margin-top: 12px; }
+  .about-page .about-experiences { grid-template-columns: 1fr; gap: 44px; padding: 0 8% 65px; }
+  .about-page .about-experience-photo { aspect-ratio: 4 / 3; }
+  .about-page .about-experience h3 { margin: 25px 0 18px; font-size: 25px; }
+  .about-page .about-experience p { font-size: 20px; line-height: 1.4; margin: 0; }
+  .about-page .about-story { grid-template-columns: 1fr; }
+  .about-page .about-story-copy { padding: 35px 8% 45px; }
+  .about-page .about-story h2 { font-size: 64px; }
+  .about-page .about-story-copy > p { font-size: 22px; line-height: 1.4; margin-bottom: 25px; }
+  .about-page .about-story-photo { height: 500px; }
+  .about-page .about-story-photo img { object-position: center; }
+  .about-page .about-moments { display: flex; flex-direction: column; min-height: 0; }
+  .about-page .about-moments-photo { position: relative; top: auto; left: auto; transform: none; width: 100%; height: auto; aspect-ratio: 1.2; }
+  .about-page .about-moments-photo img { width: 100%; height: auto; margin-top: -9%; }
+  .about-page .about-moments-copy { padding: 0 8% 40px; }
+  .about-page .about-moments h2 { font-size: 40px; margin-bottom: 30px; }
+  .about-page .about-moments blockquote { font-size: 30px; line-height: 1.3; margin-bottom: 25px; max-width: none; }
+  .about-page .about-signature { font-size: 45px; }
+}
+@media (max-width: 500px) {
+  .about-page .about-hero { height: 300px; }
+  .about-page .about-hero-photo { height: 430px; }
+  .about-page .about-hero h1 { margin-top: 88px; font-size: 60px; }
+  .about-page .about-introduction h2 { font-size: 48px; }
+  .about-page .about-introduction .about-script { font-size: 48px; }
+  .about-page .about-story h2 { font-size: 56px; }
+  .about-page .about-story .about-script { font-size: 42px; }
+  .about-page .about-story-copy > p { font-size: 20px; }
+  .about-page .about-story-photo { height: 380px; }
+  .about-page .about-moments h2 { font-size: 32px; }
+  .about-page .about-moments blockquote { font-size: 26px; }
+}

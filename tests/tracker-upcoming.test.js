@@ -4,9 +4,10 @@ import {stat} from 'node:fs/promises';
 import {JSDOM} from 'jsdom';
 import {state} from '../public/js/core.js';
 import {dashboardView} from '../public/js/views/account.js';
+import {reservationsView} from '../public/js/views/reservations.js';
 
-for(const hasEvents of [false,true]){
- test(`customer dashboard keeps an image coming-soon card with ${hasEvents?'published':'no'} events`,async()=>{
+for(const [page,view] of [['dashboard',dashboardView],['Events and Reservations',reservationsView]])for(const hasEvents of [false,true]){
+ test(`customer ${page} keeps an image coming-soon card with ${hasEvents?'published':'no'} events`,async()=>{
   state.user={id:'customer',role:'customer'};
   state.events=hasEvents?[{id:'event-1',title:'Seasonal dinner',published:true,archived:false,starts_at:'2099-11-20T10:00:00Z',ends_at:'2099-11-20T12:00:00Z'}]:[];
   state.packages=[];
@@ -14,7 +15,7 @@ for(const hasEvents of [false,true]){
   globalThis.fetch=async url=>{assert.equal(url,'/api/bookings');return Response.json({data:[]});};
   let dom;
   try{
-   dom=new JSDOM(await dashboardView());
+   dom=new JSDOM(await view());
    const document=dom.window.document;
    const grid=document.querySelector('.section-heading + .cards-grid');
    assert.ok(grid,'Upcoming events must retain its card layout');
