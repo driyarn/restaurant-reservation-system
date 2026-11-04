@@ -49,6 +49,9 @@ test('admin catalog has one management heading, detailed description and add act
   assert.ok(document.querySelector('#add-catalog'));
  }finally{dom.window.close();}
 });
+test('customer Events and Reservations uses its own browser title',async()=>{
+ const dom=await page('reservations','customer');try{assert.equal(document.title,'Events and Reservations · Krusty Krab');}finally{dom.window.close();}
+});
 test('accounting cash category has a readable label without changing the transaction',async()=>{
  const transaction={id:'tx-1',type:'receipt',description:'Package sale',category:'cash',amount_centavos:100,status:'confirmed'};
  const report={summary:{},transactions:[transaction]};
