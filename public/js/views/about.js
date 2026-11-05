@@ -44,5 +44,9 @@ export function aboutView() {
         <p class="about-signature">Krusty Krab</p>
       </div>
     </section>
-  </main>`;
+  </main>
+  <footer class="about-footer">
+    <p>This restaurant reservation, event registration, and ticketing prototype was developed for educational and project purposes. All restaurant names, event details, prices, and other information are fictional and were created by the developers.</p>
+    <p class="about-copyright"><small>© 2026 Krusty Krab. All rights reserved.</small></p>
+  </footer>`;
 }

@@ -68,6 +68,15 @@
 .about-page .about-moments h2 { font-size: clamp(32px, 3.472vw, 50px); font-weight: 900; line-height: 1.16; margin-bottom: 47px; }
 .about-page .about-moments blockquote { font-size: clamp(28px, 2.778vw, 40px); line-height: 1; max-width: 573px; margin: 0 0 59px; text-align: justify; }
 .about-page .about-signature { font-family: 'Satisfy', cursive; color: #c8a96a; font-size: 50px; line-height: 1.38; text-align: right; text-shadow: 0 4px 10px black; }
+.about-footer {
+  padding: 32px 20px;
+  border-top: 1px solid var(--gold);
+  background: var(--green);
+  color: white;
+  text-align: center;
+}
+.about-footer p { max-width: 65ch; margin: 0 auto; }
+.about-footer .about-copyright { margin-top: 12px; color: var(--gold); }
 @media (min-width: 1600px) {
   .about-page .about-experience-photo { height: auto; aspect-ratio: 4 / 3; }
   .about-page .about-experiences { padding-bottom: 70px; }
