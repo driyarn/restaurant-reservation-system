@@ -16,6 +16,33 @@ test('customer cannot change roles by calling user endpoint',async()=>{
   const r=await request(appFor()).patch('/api/users/22222222-2222-4222-8222-222222222222').set('Authorization','Bearer test').send({role:'admin',reason:'test'});
   assert.equal(r.status,403);
 });
+test('staff cannot read the admin user directory',async()=>{
+  const r=await request(appFor('staff')).get('/api/users').set('Authorization','Bearer test');
+  assert.equal(r.status,403);
+});
+test('admin directory includes Auth emails for the requested profile page',async()=>{
+  const profile={id:'22222222-2222-4222-8222-222222222222',role:'staff',active:true,display_name:'Test Staff'};
+  const db={
+    auth:{getUser:async()=>({data:{user:{id:'11111111-1111-4111-8111-111111111111'}}})},
+    from(){return {
+      select(){return this;},eq(){return this;},order(){return this;},
+      maybeSingle:async()=>({data:{role:'admin',active:true}}),
+      range:async(start,end)=>{
+        assert.deepEqual([start,end],[1,1]);
+        return {data:[profile],count:2};
+      }
+    };},
+    async rpc(name,args){
+      assert.equal(name,'admin_user_emails');
+      assert.deepEqual(args,{p_ids:[profile.id]});
+      return {data:[{id:profile.id,email:'staff@example.com'}]};
+    }
+  };
+  const app=createApp({config:loadConfig({}),clients:{forToken:()=>db,anonymous:db}});
+  const r=await request(app).get('/api/users?limit=1&offset=1').set('Authorization','Bearer test');
+  assert.equal(r.status,200);
+  assert.deepEqual(r.body,{data:[{...profile,email:'staff@example.com'}],meta:{total:2,limit:1,offset:1}});
+});
 test('inactive identity is rejected independently of JWT claims',async()=>{
   const r=await request(appFor('customer',false)).get('/api/me').set('Authorization','Bearer test');
   assert.equal(r.status,403);
