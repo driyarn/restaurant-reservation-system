@@ -71,8 +71,8 @@
 .about-footer {
   padding: 32px clamp(20px, 6vw, 90px);
   border-top: 1px solid var(--gold);
-  background: #00ab41;
-  color: #09261a;
+  background: #134E43;
+  color: white;
 }
 .about-footer-columns {
   display: grid;

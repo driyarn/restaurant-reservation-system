@@ -49,7 +49,7 @@ export function aboutView() {
     <div class="about-footer-columns">
       <div>
         <h2>About the project</h2>
-        <p>This restaurant reservation, event registration, and ticketing prototype was developed for educational and project purposes. All restaurant names, event details, prices, and other information are fictional and were created by the developers.</p>
+        <p>This restaurant reservation, event registration, and ticketing system was developed for educational and project purposes. All restaurant names, event details, prices, and other information are fictional and were created by the developers.</p>
       </div>
       <nav aria-label="Footer navigation">
         <h2>Navigation</h2>

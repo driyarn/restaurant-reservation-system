@@ -13,7 +13,7 @@ test('the public About route renders the complete design page',()=>{
     assert.match(dom.window.document.querySelector('.about-moments').textContent,/WE MAKE EVERY MOMENT SPECIAL/);
     const footer=dom.window.document.querySelector('main + footer');
     assert.ok(footer, 'The About page ends with a footer after its main content');
-    assert.match(footer.textContent,/reservation, event registration, and ticketing prototype/i);
+    assert.match(footer.textContent,/reservation, event registration, and ticketing system/i);
     assert.match(footer.textContent,/educational and project purposes/i);
     assert.match(footer.textContent,/restaurant names, event details, prices, and other information are fictional/i);
     assert.match(footer.textContent,/© 2026 Krusty Krab\. All rights reserved\./);
