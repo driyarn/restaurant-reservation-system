@@ -46,7 +46,32 @@ export function aboutView() {
     </section>
   </main>
   <footer class="about-footer">
-    <p>This restaurant reservation, event registration, and ticketing prototype was developed for educational and project purposes. All restaurant names, event details, prices, and other information are fictional and were created by the developers.</p>
-    <p class="about-copyright"><small>© 2026 Krusty Krab. All rights reserved.</small></p>
+    <div class="about-footer-columns">
+      <div>
+        <h2>About the project</h2>
+        <p>This restaurant reservation, event registration, and ticketing prototype was developed for educational and project purposes. All restaurant names, event details, prices, and other information are fictional and were created by the developers.</p>
+      </div>
+      <nav aria-label="Footer navigation">
+        <h2>Navigation</h2>
+        <ul>
+          <li><a href="#/">Home</a></li>
+          <li><a href="#/packages">Packages</a></li>
+          <li><a href="#/about" aria-current="page">About Us</a></li>
+          <li><a href="#/contact">Contact Us</a></li>
+        </ul>
+      </nav>
+      <div>
+        <h2>Contact</h2>
+        <address>
+          Brgy. Yakal, Tagaytay City, Cavite<br>
+          <a href="mailto:krustykrab@gmail.com">krustykrab@gmail.com</a><br>
+          <a href="tel:09670709069">0967-070-9069</a>
+        </address>
+      </div>
+    </div>
+    <p class="about-copyright">
+      <img src="/assets/155c5.png" alt="Krusty Krab" loading="lazy">
+      <small>© 2026 Krusty Krab. All rights reserved.</small>
+    </p>
   </footer>`;
 }
