@@ -79,8 +79,7 @@
   grid-template-columns: minmax(0, 2fr) 1fr minmax(0, 2fr);
   gap: 24px 40px;
 }
-.about-footer-columns nav { text-align: center; }
-.about-footer-columns > :last-child { justify-self: end; }
+.about-footer-columns nav { justify-self: center; text-align: left; }
 .about-footer h2 { font-size: 20px; font-weight: 700; margin: 0 0 8px; }
 .about-footer a { color: inherit; }
 .about-footer nav a:hover, .about-footer nav a:focus-visible {
@@ -96,8 +95,7 @@
 .about-copyright img { display: block; width: 160px; height: auto; margin: 0 auto; }
 @media (max-width: 760px) {
   .about-footer-columns { grid-template-columns: 1fr; }
-  .about-footer-columns nav { text-align: left; }
-  .about-footer-columns > :last-child { justify-self: start; }
+  .about-footer-columns nav { justify-self: start; }
 }
 @media (min-width: 1600px) {
   .about-page .about-experience-photo { height: auto; aspect-ratio: 4 / 3; }
