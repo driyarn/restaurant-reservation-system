@@ -5,14 +5,21 @@ import { AppError,unwrap } from '../../lib/errors.js';
 import { readCommand } from '../../lib/commands.js';
 import { buildReport,reportFilters } from './report.js';
 import { csv } from './csv.js';
+import { transactionColumns, transactionsWorkbook } from './workbook.js';
 const expense=z.object({event_id:uuid.nullable().optional(),package_id:uuid.nullable().optional(),category:text(100),description:text(1000),amount_centavos:amount,incurred_on:z.iso.date()}).strict();
 export function accountingRoutes() {
   const r=Router();r.use(['/accounting','/expenses'],requireRole('admin'));
   async function report(req) {return buildReport(await readCommand(req,'accounting',reportFilters(req.query)));}
   r.get('/accounting',async(req,res)=>res.json({data:await report(req)}));
   r.get('/accounting/export',async(req,res)=>{
+    const format=parse(z.enum(['csv','xlsx']).default('csv'),req.query.format);
     const data=await report(req);
-    res.set('Content-Disposition','attachment; filename="package-transactions.csv"').set('Cache-Control','private, no-store').type('text/csv').send(csv(data.transactions,[{key:'id',label:'ID'},{key:'date',label:'Date'},{key:'type',label:'Type'},{key:'description',label:'Description'},{key:'category',label:'Category'},{key:'amount_centavos',label:'Amount (PHP centavos)'},{key:'status',label:'Status'}]));
+    res.set('Cache-Control','private, no-store');
+    if(format==='xlsx'){
+      const workbook=await transactionsWorkbook(data.transactions);
+      return res.attachment('all-transactions.xlsx').send(workbook);
+    }
+    res.set('Content-Disposition','attachment; filename="package-transactions.csv"').type('text/csv').send(csv(data.transactions,transactionColumns));
   });
   r.get('/expenses',async(req,res)=>{
     const {limit,offset}=paging(req.query);

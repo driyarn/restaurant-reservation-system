@@ -5,7 +5,7 @@ import request from 'supertest';
 import {JSDOM} from 'jsdom';
 import {catalogRoutes} from '../src/features/catalog/routes.js';
 import {state} from '../public/js/core.js';
-import {catalogView,bindCatalog,posView,usersView} from '../public/js/views/operations.js';
+import {catalogView,bindCatalog,posView,usersView,bindUsers} from '../public/js/views/operations.js';
 
 const offerings=[{id:'active',title:'Current',published:true,active:true,archived:false},{id:'archived',title:'Historical',published:false,active:false,archived:true}];
 function app(role){
@@ -55,4 +55,33 @@ test('archived event edits submit metadata while preserving historical schedule 
  const form=document.querySelector('dialog form');assert.equal(form.elements.starts_at.disabled,true);assert.equal(form.elements.package_id.disabled,true);assert.equal(form.elements.published.disabled,true);assert.equal(form.elements.package_id.value,'archived');assert.equal(form.elements.resource_id.value,'room');
  form.elements.title.value='Corrected';form.requestSubmit();await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(payload,{title:'Corrected',venue:'Old venue',capacity:10});
  }finally{dom.window.close();}
+});
+test('customer roles are locked while account access and staff role changes stay available',async()=>{
+ const dom=setup();
+ try {
+  const users=[
+   {id:'customer',display_name:'Customer',role:'customer',active:true},
+   {id:'staff',display_name:'Staff',role:'staff',active:true}
+  ];
+  const updates=[];
+  globalThis.fetch=async(url,options={})=>{
+   if(options.method==='PATCH')updates.push([url,JSON.parse(options.body)]);
+   return Response.json({data:users});
+  };
+  document.querySelector('#app').innerHTML=await usersView();
+  bindUsers();
+  document.querySelector('[data-edit-user="customer"]').click();
+  const form=document.querySelector('dialog form');
+  assert.equal(form.elements.role.disabled,true);
+  assert.equal(form.elements.role.value,'customer');
+  assert.equal(form.elements.active.disabled,false);
+  form.elements.active.value='false';
+  form.elements.reason.value='Temporarily disable account';
+  form.requestSubmit();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(updates,[['/api/users/customer',{active:false,reason:'Temporarily disable account'}]]);
+
+  document.querySelector('[data-edit-user="staff"]').click();
+  assert.equal(document.querySelector('dialog form').elements.role.disabled,false);
+ } finally {dom.window.close();}
 });

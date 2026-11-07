@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import { state } from '../public/js/core.js';
 import { reservationsView, bindReservations, receipt } from '../public/js/views/reservations.js';
 
-for (const role of ['admin', 'staff']) {
+for (const role of ['admin', 'staff', 'customer']) {
   test(`${role} can search the displayed booking ID and filter by readable status labels`, async () => {
     const dom = new JSDOM('<main></main>');
     const originalFetch = globalThis.fetch;
@@ -16,8 +16,9 @@ for (const role of ['admin', 'staff']) {
       document.querySelector('main').innerHTML = await reservationsView();
       bindReservations();
       const list = document.querySelector('#bookings-list');
-      assert.deepEqual([...list.querySelectorAll('th')].slice(0, 2).map(th => th.textContent), ['Customer', 'Booking ID']);
-      assert.equal(list.querySelector('tbody td:nth-child(2)').textContent, booking.id);
+      assert.deepEqual([...list.querySelectorAll('th')].slice(0, 2).map(th => th.textContent),
+        ['Booking ID', role === 'customer' ? 'Occasion' : 'Customer']);
+      assert.equal(list.querySelector('tbody td:first-child').textContent, booking.id);
       const status = document.querySelector('#booking-status');
       assert.deepEqual([...status.options].slice(1).map(o => [o.textContent, o.value]), [
         ['Pending', 'pending'], ['Confirmed', 'confirmed'], ['Completed', 'completed'], ['Cancelled', 'cancelled']
@@ -31,6 +32,7 @@ for (const role of ['admin', 'staff']) {
       search.value = booking.id;
       search.dispatchEvent(new window.Event('input'));
       assert.equal(list.querySelector('[data-booking]').dataset.booking, booking.id);
+      assert.equal(list.querySelector('tbody td:first-child').textContent, booking.id);
     } finally {
       globalThis.fetch = originalFetch;
       dom.window.close();
