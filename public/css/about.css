@@ -68,6 +68,35 @@
 .about-page .about-moments h2 { font-size: clamp(32px, 3.472vw, 50px); font-weight: 900; line-height: 1.16; margin-bottom: 47px; }
 .about-page .about-moments blockquote { font-size: clamp(28px, 2.778vw, 40px); line-height: 1; max-width: 573px; margin: 0 0 59px; text-align: justify; }
 .about-page .about-signature { font-family: 'Satisfy', cursive; color: #c8a96a; font-size: 50px; line-height: 1.38; text-align: right; text-shadow: 0 4px 10px black; }
+.about-footer {
+  padding: 32px clamp(16px, 2vw, 32px);
+  border-top: 1px solid #000;
+  background: #134E43;
+  color: white;
+}
+.about-footer-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) 1fr minmax(0, 2fr);
+  gap: 24px 40px;
+}
+.about-footer-columns nav { justify-self: center; text-align: left; }
+.about-footer h2 { font-size: 20px; font-weight: 700; margin: 0 0 8px; }
+.about-footer a { color: inherit; }
+.about-footer nav a:hover, .about-footer nav a:focus-visible {
+  color: var(--gold);
+  text-decoration-thickness: 2px;
+}
+.about-footer ul { list-style: none; padding: 0; }
+.about-footer p, .about-footer ul, .about-footer address { margin: 0; }
+.about-footer .about-copyright {
+  margin-top: 20px;
+  text-align: center;
+}
+.about-copyright img { display: block; width: 160px; height: auto; margin: 0 auto; }
+@media (max-width: 760px) {
+  .about-footer-columns { grid-template-columns: 1fr; }
+  .about-footer-columns nav { justify-self: start; }
+}
 @media (min-width: 1600px) {
   .about-page .about-experience-photo { height: auto; aspect-ratio: 4 / 3; }
   .about-page .about-experiences { padding-bottom: 70px; }
