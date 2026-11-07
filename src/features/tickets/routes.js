@@ -8,7 +8,7 @@ export function ticketRoutes() {
   const r=Router();
   r.get('/tickets',async(req,res)=>{
     const {limit,offset}=paging(req.query);
-    const result=await req.db.from('tickets').select('*,bookings(id,customer_id,package_title,guests,starts_at,total_centavos,status,profiles!bookings_customer_id_fkey(id,display_name)),events(title,venue,starts_at)',{count:'exact'}).order('created_at',{ascending:false}).order('guest_number').order('id').range(offset,offset+limit-1);
+    const result=await req.db.from('tickets').select('*,bookings(id,customer_id,package_title,guests,starts_at,total_centavos,status,profiles!bookings_customer_id_fkey(id,display_name)),events(title,venue,starts_at)',{count:'exact'}).order('guest_number',{ascending:true}).order('created_at',{ascending:false}).order('id').range(offset,offset+limit-1);
     res.json({data:unwrap(result),meta:{total:result.count,limit,offset}});
   });
   async function ticket(req) {
