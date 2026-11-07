@@ -103,6 +103,8 @@ select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-00000000
 do $$ declare b uuid; p uuid; x jsonb; begin
  select id into b from public.bookings where idempotency_key='sql-paid-001';
  x:=public.app_command('cancel_booking',jsonb_build_object('id',b,'reason','Confirmed cancellation'));
+ if x->>'cancelled_reason' is distinct from 'Confirmed cancellation' then raise exception 'completed cancellation reason missing'; end if;
+ if x->>'cancellation_reason' is distinct from 'Please review my paid cancellation' then raise exception 'assistance reason overwritten'; end if;
  if (x->>'refund_percent')::int<>100 then raise exception 'next Manila day refund policy wrong'; end if;
  if exists(select 1 from public.tickets where booking_id=b and status<>'void') then raise exception 'cancelled ticket still valid'; end if;
  if exists(select 1 from public.refunds where booking_id=b) then raise exception 'cancellation fabricated refund'; end if;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {JSDOM} from 'jsdom';
 import {state,field,submit,utcDate} from '../public/js/core.js';
-import {bookingForm,reservationsView,bindReservations} from '../public/js/views/reservations.js';
+import {bookingForm,reservationsView,bindReservations,receipt} from '../public/js/views/reservations.js';
 
 function setup(){
  const dom=new JSDOM('<div id="app"></div><dialog id="dialog"></dialog><div id="notifications"></div>',{url:'https://example.com/'});
@@ -41,10 +41,47 @@ test('required and reservation-status prompts are hidden from dropdown choices',
  globalThis.fetch=async()=>Response.json({data:[]});document.querySelector('#app').innerHTML=await reservationsView();assert.equal(document.querySelector('#booking-status option').hidden,true);
  }finally{dom.window.close();}
 });
-test('guest bounds follow selected resource and package on new and edited bookings',async()=>{
- const dom=setup();try{await bookingForm({kind:'package',package_id:'pkg',resource_id:'small',guests:9});let f=document.querySelector('form');assert.equal(f.elements.guests.min,'4');assert.equal(f.elements.guests.max,'6');assert.equal(f.reportValidity(),false);
- change(f.elements.resource_id,'large');assert.equal(f.elements.guests.max,'12');assert.equal(f.reportValidity(),false); // the date is still required
- await bookingForm({id:'existing',kind:'table',resource_id:'small',guests:7,starts_at:'2099-12-01T10:00:00Z'});f=document.querySelector('form');assert.equal(f.elements.guests.max,'6');assert.equal(f.elements.guests.validity.rangeOverflow,true);
+test('new table and package reservations use a valid guest count without a guest field',async()=>{
+ const dom=setup();try{
+ const payloads=[];
+ globalThis.fetch=async(url,options={})=>{
+  if(options.method==='POST'){payloads.push(JSON.parse(options.body));return Response.json({data:{}});}
+  if(url==='/api/customers')return Response.json({data:[{id:'customer',display_name:'Test Customer'}]});
+  return Response.json({data:{events:[],occupancy:[]}});
+ };
+ const completeTime=f=>{change(f.elements.starts_date,'2099-12-01');change(f.elements.starts_time,'13:15');};
+ for(const [kind,guests] of [['table',1],['package',4]]){
+  await bookingForm({kind,package_id:'pkg',resource_id:'small'});
+  const f=document.querySelector('form');
+  assert.equal(f.elements.guests,undefined);
+  completeTime(f);
+  f.requestSubmit();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(payloads.at(-1)?.guests,guests);
+ }
+ state.user.role='staff';
+ await bookingForm({kind:'package',package_id:'pkg',resource_id:'small',customer_id:'customer',guests:9});
+ const f=document.querySelector('form');
+ assert.equal(f.elements.guests,undefined);
+ completeTime(f);
+ assert.equal(f.elements.resource_id.checkValidity(),false);
+ change(f.elements.resource_id,'large');
+ f.requestSubmit();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(payloads.at(-1)?.guests,9);
+ }finally{dom.window.close();}
+});
+test('existing table reservations retain guest bounds when edited',async()=>{
+ const dom=setup();try{
+ await bookingForm({id:'existing',kind:'table',resource_id:'small',guests:7,starts_at:'2099-12-01T10:00:00Z'});const f=document.querySelector('form');assert.equal(f.elements.guests.max,'6');assert.equal(f.elements.guests.validity.rangeOverflow,true);
+ }finally{dom.window.close();}
+});
+test('cancelled reservation details show the recorded reason as text',async()=>{
+ const dom=setup();try{
+ const reason='Schedule changed <b>unexpectedly</b>';
+ globalThis.fetch=async()=>Response.json({data:{id:'cancelled',kind:'table',status:'cancelled',guests:1,total_centavos:0,cancelled_reason:reason}});
+ await receipt('cancelled');
+ const dialog=document.querySelector('dialog');
+ assert.ok(dialog.textContent.includes(reason));
+ assert.equal(dialog.querySelector('b'),null);
  }finally{dom.window.close();}
 });
 test('event guests use remaining availability and edits include their existing places',async()=>{
