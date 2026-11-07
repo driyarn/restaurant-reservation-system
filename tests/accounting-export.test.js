@@ -49,7 +49,17 @@ test('admin can download a branded, readable transaction workbook with the curre
   const [logo] = sheet.getImages();
   assert.ok(logo);
   assert.deepEqual(Buffer.from(workbook.getImage(logo.imageId).buffer), await readFile(new URL('../public/assets/155c5.png', import.meta.url)));
+  assert.ok(logo.range.ext.width > 120);
+  // The visible logo ends at pixel 260 of the 370px PNG, above transparent padding.
+  const logoBottom = logo.range.ext.height * 260 / 370;
+  const exportDateBottom = [1, 2, 3].reduce((height, row) => height + sheet.getRow(row).height, 0) * 96 / 72;
+  assert.ok(Math.abs(logoBottom - exportDateBottom) <= 4);
+  assert.equal(sheet.getCell('B3').alignment.vertical, 'bottom');
+  assert.equal(sheet.getCell('C3').alignment.horizontal, 'left');
   assert.deepEqual(sheet.getRow(5).values.slice(1), ['ID', 'Date', 'Type', 'Description', 'Category', 'Amount (PHP centavos)', 'Status']);
+  for (const row of [5, 6]) {
+    sheet.getRow(row).eachCell(cell => assert.equal(cell.alignment.horizontal, 'left'));
+  }
   assert.equal(sheet.getCell('D6').value, description);
   assert.equal(sheet.getCell('D6').type, ExcelJS.ValueType.String);
   assert.equal(sheet.getCell('F6').value, -4500);

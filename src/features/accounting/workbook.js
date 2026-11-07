@@ -29,10 +29,12 @@ export async function transactionsWorkbook(transactions, exportedAt = new Date()
   const sheet = workbook.addWorksheet('All transactions', { views: [{ state: 'frozen', ySplit: 5, showGridLines: false }] });
   const logo = await readFile(logoPath);
   const imageId = workbook.addImage({ buffer: logo, extension: 'png' });
-  sheet.addImage(imageId, { tl: { col: 0, row: 0 }, ext: { width: 120, height: 80 }, editAs: 'oneCell' });
+  // The PNG has transparent padding. Align the visible artwork with the export date.
+  sheet.addImage(imageId, { tl: { col: 0, row: 0 }, ext: { width: 167, height: 112 }, editAs: 'oneCell' });
   sheet.getRow(1).height = 26;
-  sheet.getRow(2).height = 20;
+  sheet.getRow(2).height = 18;
   sheet.getRow(3).height = 17;
+  sheet.getRow(4).height = 24;
   sheet.mergeCells('B1:G1');
   sheet.mergeCells('B2:G2');
   sheet.getCell('B1').value = 'Krusty Krab Restaurant';
@@ -42,6 +44,9 @@ export async function transactionsWorkbook(transactions, exportedAt = new Date()
   sheet.getCell('B3').value = 'Export date';
   sheet.getCell('C3').value = worksheetDate(exportedAt.toISOString());
   sheet.getCell('C3').numFmt = 'yyyy-mm-dd';
+  for (const cell of ['B1', 'B2', 'B3', 'C3']) {
+    sheet.getCell(cell).alignment = { horizontal: 'left', vertical: 'bottom' };
+  }
 
   const headers = sheet.getRow(5);
   headers.values = transactionColumns.map(({ label }) => label);
@@ -49,11 +54,12 @@ export async function transactionsWorkbook(transactions, exportedAt = new Date()
   headers.eachCell(cell => {
     cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF134E43' } };
-    cell.alignment = { vertical: 'middle' };
+    cell.alignment = { horizontal: 'left', vertical: 'middle' };
   });
 
   const widths = transactionColumns.map(({ key, label }) => {
-    let width = Math.max(label.length + 3, key === 'id' || key === 'date' ? 22 : 14);
+    const minWidth = key === 'id' ? 26 : key === 'date' ? 22 : 14;
+    let width = Math.max(label.length + 3, minWidth);
     for (const transaction of transactions) {
       for (const line of String(transaction[key] ?? '').split(/\r?\n/)) {
         width = Math.max(width, line.length + 4);
@@ -76,7 +82,7 @@ export async function transactionsWorkbook(transactions, exportedAt = new Date()
     let lines = 1;
     row.eachCell((cell, column) => {
       const wrapText = typeof cell.value === 'string';
-      cell.alignment = { vertical: 'top', wrapText };
+      cell.alignment = { horizontal: 'left', vertical: 'top', wrapText };
       if (wrapText) {
         const usableWidth = Math.floor(widths[column - 1] * 0.85);
         const wrapped = cell.value.split(/\r?\n/).reduce((total, line) => total + Math.max(1, Math.ceil(line.length / usableWidth)), 0);
