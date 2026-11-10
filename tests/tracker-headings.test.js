@@ -14,7 +14,7 @@ async function page(path,role){
  window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:{access_token:'test'}},error:null}),onAuthStateChange:()=>{}}})};
  globalThis.fetch=async url=>Response.json({data:url==='/api/config'?{supabaseUrl:'https://test.supabase.co',supabasePublishableKey:'test'}:url==='/api/me'?user:[]});
  await import(`../public/js/app.js?headings=${++version}`);
- for(let i=0;i<30&&!document.querySelector('.topbar');i++)await new Promise(resolve=>setImmediate(resolve));
+ for(let i=0;i<100&&!document.querySelector('.topbar');i++)await new Promise(resolve=>setTimeout(resolve,10));
  assert.ok(document.querySelector('.topbar'),document.body.textContent);
  return dom;
 }

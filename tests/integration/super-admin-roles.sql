@@ -145,6 +145,15 @@ begin
     'amount_centavos',10000,'idempotency_key','role-test-event-cash'));
   select t.code into strict ticket_code from public.tickets t where t.booking_id=b_id;
   perform public.app_command('check_in_ticket',jsonb_build_object('code',ticket_code,'event_id',event_id));
+  execute 'reset role';
+  if (select count(*) from public.audit_log l where l.actor_id=super_id and l.actor_role='super_admin'
+        and l.entity_type='payments' and l.action='record_cash') <> 2
+     or not exists(select 1 from public.audit_log l where l.actor_id=super_id and l.actor_role='super_admin'
+        and l.entity_type='refunds' and l.action='record_refund')
+     or not exists(select 1 from public.audit_log l where l.actor_id=super_id and l.actor_role='super_admin'
+        and l.entity_type='tickets' and l.action='check_in' and l.details->'changed_fields' ? 'checked_in_at') then
+    raise exception 'Payment, refund, or check-in audit snapshot missing';
+  end if;
 end
 $test$;
 rollback;
