@@ -17,37 +17,26 @@ While developing, use `npm.cmd run dev` so backend changes restart the server au
 
 The connected project is `restaurant-events` (`fcjjpywssysclmntbdqh`, Singapore), in your selected organization. Schema, access policies, transactional functions and development catalog have been applied. The baseline migration is registered as `20261031141702_restaurant_core`; do not replay the initial schema on this existing project.
 
-## Accounts and the first administrator
+## Accounts and the first Super Admin
 
 There are no permanent shared demo credentials. Sign up using an email address you control, verify it, and sign in. New accounts always have Customer permissions.
 
-To make that confirmed account the first administrator, either set the server-only `SUPABASE_SECRET_KEY` in `.env` and run:
+Apply the migrations to the intended Supabase project. Set its `SUPABASE_URL` and server-only `SUPABASE_SECRET_KEY` in the trusted operator environment, then supply the exact email of the verified Customer account you want to make the first Super Admin.
 
 ```powershell
-npm.cmd run bootstrap-admin -- your-confirmed-email@example.com
+npm.cmd run bootstrap-super-admin -- your-confirmed-email@example.com
 ```
 
-Or run this one-time guarded statement in the project's trusted Supabase SQL editor, replacing the email:
+Sign out and sign back in with the verified account. Confirm it opens User Management and shows **Invite Staff or Admin**. The bootstrap command changes only the specified account and preserves all other Admin accounts.
 
-```sql
-update public.profiles p
-set role = 'admin', active = true
-from auth.users u
-where p.id = u.id
-  and lower(u.email) = lower('your-confirmed-email@example.com')
-  and u.email_confirmed_at is not null
-  and not exists (
-    select 1 from public.profiles where role = 'admin' and active
-  );
-```
-
-Sign out and sign in again. Use User Management to promote other registered accounts to Staff or Admin. The app prevents demoting or deactivating the last active administrator.
+From **User Management → Invite Staff or Admin**, enter the recipient's display name, unused email address, and intended role. The recipient sets their own password using the emailed link. If the request fails after creating the Auth account, submit the same details again to resume it. Role assignment and its audit entry are saved together. Use **Manage access** for existing Staff and Admin accounts.
 
 | Role | Main workflows |
 | --- | --- |
 | Customer | Browse packages/events; reserve tables/private packages; register for events; view/edit eligible bookings; request paid cancellation assistance; view tickets, receipts and profile. |
 | Staff | Registered-customer POS; reservation confirmation; cash deposits/balances; paid cancellation processing; policy-eligible cash refunds; event ticket check-in. |
-| Admin | Staff workflows plus catalog/resource/event CRUD, user roles/access, expenses, accounting and CSV export, manual refund review and online reconciliation. |
+| Admin | Staff workflows plus read-only user directory, expenses, accounting and CSV export, manual refund review and online reconciliation. |
+| Super Admin | Admin workflows plus catalog, resource and event management, Staff and Admin invitations, and account access management. |
 
 ## Supabase configuration
 
@@ -60,7 +49,7 @@ http://localhost:3000/?flow=recovery
 
 Configure an appropriate email delivery provider for reliable verification/recovery outside development. Supabase's hosted Auth settings currently report leaked-password protection disabled; review [Supabase password security](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection) before production use. Application tables have RLS, restricted grants and server-side ownership/role checks.
 
-For a **new empty project**, apply the files in `supabase/migrations/` in order using your authenticated Supabase CLI migration workflow, then `supabase/seed.sql` optionally. For the SQL editor setup, run `supabase/schema.sql`, then `supabase/reads.sql`, then the migrations for admin user emails, customer role locking, event guest numbering, and reservation cancellation reasons in that order. Apply `supabase/seed.sql` afterward if needed. Choose one setup path. CLI users can run `node_modules/.bin/supabase.cmd --help`, `init`, `link` and `db push` with their own authenticated CLI setup.
+For a **new empty project**, apply the files in `supabase/migrations/` in order using your authenticated Supabase CLI migration workflow, then optionally apply `supabase/seed.sql`. CLI users can run `node_modules/.bin/supabase.cmd --help`, `init`, `link` and `db push` with their own authenticated CLI setup.
 
 `npm.cmd run seed` requires the server-only key and inserts missing development catalog entries without overwriting existing changes. Seeds include future events and original local imagery; they create no accounts, reviews, payments or balances.
 

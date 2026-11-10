@@ -94,6 +94,36 @@ test('only Super Admin sees mutation controls, and only for Staff and Admin acco
   document.querySelector('#app').innerHTML=await usersView();
   bindUsers();
   assert.equal(document.querySelectorAll('[data-edit-user]').length,0);
+  assert.equal(document.querySelector('#invite-user'),null);
   assert.equal(document.querySelectorAll('tbody tr').length,4);
  } finally {dom.window.close();}
+});
+
+test('Super Admin can submit a Staff or Admin invitation from User Management', async () => {
+ const dom=setup();
+ const originalEvent=globalThis.Event;
+ try {
+  globalThis.Event=dom.window.Event;
+  const requests=[];
+  globalThis.fetch=async(url,options={})=>{
+   if(options.method==='POST')requests.push([url,JSON.parse(options.body)]);
+   return Response.json({data:[]});
+  };
+  document.querySelector('#app').innerHTML=await usersView();
+  bindUsers();
+  document.querySelector('#invite-user').click();
+  const form=document.querySelector('dialog form');
+  assert.equal(form.elements.email.type,'email');
+  assert.deepEqual([...form.elements.role.options].map(option=>option.value),['','staff','admin']);
+  form.elements.display_name.value='New Staff';
+  form.elements.email.value='new@example.test';
+  form.elements.role.value='staff';
+  form.requestSubmit();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(requests,[['/api/users',{display_name:'New Staff',email:'new@example.test',role:'staff'}]]);
+  assert.match(document.querySelector('#notifications').textContent,/Invitation sent/);
+ } finally {
+  globalThis.Event=originalEvent;
+  dom.window.close();
+ }
 });

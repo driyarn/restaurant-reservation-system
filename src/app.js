@@ -36,7 +36,7 @@ export function createApp({config,clients=createClients(config),paymongo}={}) {
     if(!/^\/(me|packages|events|resources|availability|bookings|dashboard|customers|users|tickets|payments|accounting|expenses)(\/|$)/.test(req.path))return next();
     return authMiddleware(clients)(req,res,next);
   });
-  app.use('/api',catalogRoutes(clients),authRoutes(),bookingRoutes(),userRoutes(),ticketRoutes(),accountingRoutes(),paymentRoutes({config,clients,paymongo}));
+  app.use('/api',catalogRoutes(clients),authRoutes(),bookingRoutes(),userRoutes({clients,config}),ticketRoutes(),accountingRoutes(),paymentRoutes({config,clients,paymongo}));
   app.use('/vendor/bootstrap',express.static(path.join(root,'node_modules/bootstrap/dist/css')));
   app.get('/vendor/bootstrap/bootstrap.bundle.min.js',(req,res)=>res.sendFile(path.join(root,'node_modules/bootstrap/dist/js/bootstrap.bundle.min.js')));
   app.get('/vendor/supabase.js',(req,res)=>res.sendFile(path.join(root,'node_modules/@supabase/supabase-js/dist/umd/supabase.js')));

@@ -13,7 +13,7 @@
     "test": "node --test tests/*.test.js",
     "test:integration": "node --env-file-if-exists=.env --test tests/integration/*.test.js",
     "seed": "node --env-file-if-exists=.env scripts/seed.js",
-    "bootstrap-admin": "node --env-file-if-exists=.env scripts/bootstrap-admin.js"
+    "bootstrap-super-admin": "node --env-file-if-exists=.env scripts/bootstrap-super-admin.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.118.0",
