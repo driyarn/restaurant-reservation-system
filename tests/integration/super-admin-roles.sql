@@ -9,7 +9,10 @@ declare
   package_id uuid := gen_random_uuid();
   archived_id uuid := gen_random_uuid();
   resource_id uuid := gen_random_uuid();
+  old_resource_id uuid := gen_random_uuid();
   event_id uuid := gen_random_uuid();
+  old_event_id uuid := gen_random_uuid();
+  old_booking_id uuid := gen_random_uuid();
   b_id uuid;
   payment_id uuid;
   ticket_code uuid;
@@ -29,6 +32,14 @@ begin
   insert into public.resources(id,label,kind,capacity) values (resource_id,'Test private room','private_room',10);
   insert into public.events(id,package_id,title,starts_at,ends_at,capacity,published)
   values(event_id,package_id,'Role test event',now()+interval '2 days',now()+interval '2 days 2 hours',10,true);
+  insert into public.resources(id,label,capacity,active,archived)
+  values(old_resource_id,'Archived dining room',10,false,true);
+  insert into public.events(id,package_id,resource_id,title,venue,starts_at,ends_at,capacity,archived)
+  values(old_event_id,archived_id,old_resource_id,'Historic dinner','Old venue',now()-interval '2 days',now()-interval '47 hours',10,true);
+  insert into public.bookings(id,customer_id,created_by,source,kind,package_id,event_id,starts_at,ends_at,guests,status,package_title,unit_price_centavos,total_centavos,idempotency_key)
+  values(old_booking_id,customer_id,customer_id,'customer','event',archived_id,old_event_id,now()-interval '2 days',now()-interval '47 hours',1,'completed','Archived test package',10000,10000,'role-history-booking');
+  insert into public.tickets(booking_id,event_id,guest_number,status)
+  values(old_booking_id,old_event_id,1,'used');
 
   perform set_config('request.jwt.claims',jsonb_build_object('sub',admin_id,'role','authenticated')::text,true);
   execute 'set local role authenticated';
@@ -56,9 +67,25 @@ begin
 
   foreach actor_id in array array[admin_id,staff_id,customer_id] loop
     perform set_config('request.jwt.claims',jsonb_build_object('sub',actor_id,'role','authenticated')::text,true);
-    if not exists(select 1 from public.packages p where p.id=package_id)
-       or exists(select 1 from public.packages p where p.id=archived_id) then
+    if not exists(select 1 from public.packages p where p.id=package_id) then
       raise exception 'Catalog read scope is incorrect for %',actor_id;
+    end if;
+    if actor_id=customer_id then
+      if exists(select 1 from public.packages p where p.id=archived_id)
+         or exists(select 1 from public.events e where e.id=old_event_id)
+         or exists(select 1 from public.resources r where r.id=old_resource_id) then
+        raise exception 'Customer can read archived offerings';
+      end if;
+    elsif not exists(
+      select 1 from public.tickets t
+      join public.bookings b on b.id=t.booking_id
+      join public.events e on e.id=t.event_id
+      join public.resources r on r.id=e.resource_id
+      join public.packages p on p.id=b.package_id
+      where b.id=old_booking_id and e.title='Historic dinner' and e.venue='Old venue'
+        and r.label='Archived dining room' and p.title='Archived test package'
+    ) then
+      raise exception 'Archived ticket history metadata hidden from %',actor_id;
     end if;
   end loop;
   if (select role from public.profiles where id=customer_id) is distinct from 'customer'

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z,parse,text,uuid,paging } from '../../middleware/validate.js';
-import { requireRole } from '../../middleware/auth.js';
+import { ADMIN_ROLES,requireRole } from '../../middleware/auth.js';
 import { AppError,unwrap } from '../../lib/errors.js';
 import { command } from '../../lib/commands.js';
 
@@ -18,7 +18,8 @@ export function catalogRoutes(clients) {
       const {limit,offset}=paging(req.query);
       let q=db.from(table).select(table==='events'?'*,packages(*),resources(*)':'*',{count:'exact'}).order(table==='events'?'starts_at':'created_at',{ascending:table==='events'}).range(offset,offset+limit-1);
       const managementRead=req.actor?.role==='super_admin'&&req.query.include_archived==='true';
-      if(!managementRead)q=q.eq('archived',false).eq(table==='resources'?'active':'published',true);
+      if(!managementRead)q=q.eq('archived',false);
+      if(!ADMIN_ROLES.includes(req.actor?.role))q=q.eq(table==='resources'?'active':'published',true);
       const result=await q;const data=unwrap(result);
       res.json({data,meta:{total:result.count,limit,offset}});
     });

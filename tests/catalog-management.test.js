@@ -9,14 +9,22 @@ import {catalogView,bindCatalog,posView,usersView,bindUsers} from '../public/js/
 
 const offerings=[{id:'active',title:'Current',published:true,active:true,archived:false},{id:'archived',title:'Historical',published:false,active:false,archived:true}];
 function app(role){
- const db={from(){let rows=offerings;return {select(){return this;},eq(k,v){rows=rows.filter(r=>r[k]===v);return this;},order(){return this;},range(){return this;},then(resolve){return Promise.resolve({data:rows,count:rows.length}).then(resolve);}};}};
+ const db={from(){let rows=[...offerings,{id:'draft',published:false,active:false,archived:false}];return {select(){return this;},eq(k,v){rows=rows.filter(r=>r[k]===v);return this;},order(){return this;},range(){return this;},then(resolve){return Promise.resolve({data:rows,count:rows.length}).then(resolve);}};}};
  const app=express();app.use((req,res,next)=>{req.actor=role?{role}:null;req.db=db;next();});app.use(catalogRoutes({anonymous:db}));return app;
 }
 test('archived catalog inclusion is opt in and available only to Super Admin',async()=>{
  for(const table of ['packages','events','resources']){
-  assert.deepEqual((await request(app('super_admin')).get('/'+table)).body.data.map(r=>r.id),['active']);
-  assert.deepEqual((await request(app('super_admin')).get('/'+table+'?include_archived=true')).body.data.map(r=>r.id),['active','archived']);
-  for(const role of [null,'customer','staff','admin'])assert.deepEqual((await request(app(role)).get('/'+table+'?include_archived=true')).body.data.map(r=>r.id),['active']);
+  assert.deepEqual((await request(app('super_admin')).get('/'+table+'?include_archived=true')).body.data.map(r=>r.id),['active','archived','draft']);
+  assert.deepEqual((await request(app('admin')).get('/'+table+'?include_archived=true')).body.data.map(r=>r.id),['active','draft']);
+  for(const role of [null,'customer','staff'])assert.deepEqual((await request(app(role)).get('/'+table+'?include_archived=true')).body.data.map(r=>r.id),['active']);
+ }
+});
+test('Admin and Super Admin can select unpublished offerings from ordinary Accounting feeds',async()=>{
+ for(const role of ['admin','super_admin']){
+  for(const table of ['packages','events','resources']){
+   const response=await request(app(role)).get('/'+table);
+   assert.deepEqual(response.body.data.map(row=>row.id),['active','draft'],`${role} ${table}`);
+  }
  }
 });
 function setup(){

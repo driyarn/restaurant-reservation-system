@@ -12,14 +12,15 @@ alter policy bookings_read on public.bookings using (
   or ((select private.current_role())='customer' and customer_id=(select auth.uid()))
 );
 
+-- Preserve historical offering metadata embedded in operational records.
 alter policy packages_read on public.packages using (
-  (published and not archived) or (select private.current_role())='super_admin'
+  (published and not archived) or (select private.current_role()) in ('staff','admin','super_admin')
 );
 alter policy events_read on public.events using (
-  (published and not archived) or (select private.current_role())='super_admin'
+  (published and not archived) or (select private.current_role()) in ('staff','admin','super_admin')
 );
 alter policy resources_read on public.resources using (
-  (active and not archived) or (select private.current_role())='super_admin'
+  (active and not archived) or (select private.current_role()) in ('staff','admin','super_admin')
 );
 
 do $migration$
