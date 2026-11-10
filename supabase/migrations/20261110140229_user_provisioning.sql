@@ -4,6 +4,9 @@ create table private.user_provisioning (
   role text not null check (role in ('staff', 'admin')),
   display_name text not null check (length(display_name) between 1 and 100),
   user_id uuid unique references public.profiles(id),
+  setup_claim_id uuid,
+  setup_claim_until timestamptz,
+  setup_sent_at timestamptz,
   completed_at timestamptz
 );
 alter table private.user_provisioning enable row level security;
@@ -65,6 +68,69 @@ begin
 end;
 $$;
 
+create function private.claim_user_provisioning_setup(
+  p_actor_id uuid, p_email text, p_invitation_id uuid, p_user_id uuid
+) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  invite private.user_provisioning;
+  claim_id uuid := gen_random_uuid();
+begin
+  perform 1 from public.profiles
+  where id = p_actor_id and role = 'super_admin' and active for share;
+  if not found then
+    raise exception 'FORBIDDEN: An active Super Admin is required.';
+  end if;
+  select * into invite from private.user_provisioning
+  where email = lower(btrim(p_email)) and invitation_id = p_invitation_id
+    and user_id = p_user_id for update;
+  if not found then
+    raise exception 'CONFLICT: The invitation could not be matched to this account.';
+  end if;
+  perform 1 from auth.users
+  where id = invite.user_id and lower(email) = invite.email and email_confirmed_at is not null
+    and not coalesce(is_anonymous, false)
+    and raw_app_meta_data->>'operations_invitation_id' = invite.invitation_id::text
+  for share;
+  if not found then
+    raise exception 'CONFLICT: The invitation could not be matched to this account.';
+  end if;
+  if invite.setup_sent_at is not null then
+    return jsonb_build_object('sent', true);
+  end if;
+  if invite.setup_claim_until > clock_timestamp() then
+    raise exception 'CONFLICT: A setup email is already being sent. Please try again shortly.';
+  end if;
+  update private.user_provisioning
+  set setup_claim_id = claim_id, setup_claim_until = clock_timestamp() + interval '2 minutes'
+  where email = invite.email;
+  return jsonb_build_object('sent', false, 'claim_id', claim_id);
+end;
+$$;
+
+create function private.record_user_provisioning_setup(
+  p_actor_id uuid, p_email text, p_invitation_id uuid, p_user_id uuid, p_claim_id uuid, p_sent boolean
+) returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  perform 1 from public.profiles
+  where id = p_actor_id and role = 'super_admin' and active for share;
+  if not found then
+    raise exception 'FORBIDDEN: An active Super Admin is required.';
+  end if;
+  update private.user_provisioning
+  set setup_claim_id = null, setup_claim_until = null,
+      setup_sent_at = case when p_sent then clock_timestamp() end
+  where email = lower(btrim(p_email)) and invitation_id = p_invitation_id and user_id = p_user_id
+    and setup_claim_id = p_claim_id and setup_sent_at is null;
+  if not found then
+    raise exception 'CONFLICT: The setup email claim is no longer current. Please try again.';
+  end if;
+end;
+$$;
+
 create function private.complete_user_provisioning(
   p_actor_id uuid, p_email text, p_display_name text, p_role text, p_invitation_id uuid
 ) returns jsonb
@@ -95,6 +161,9 @@ begin
   end if;
   if invite.completed_at is not null then
     return (select to_jsonb(p) from public.profiles p where p.id = invite.user_id);
+  end if;
+  if invite.setup_sent_at is null then
+    raise exception 'CONFLICT: The setup email must be sent before provisioning.';
   end if;
 
   update public.profiles set role = invite.role, display_name = invite.display_name
@@ -158,6 +227,16 @@ create function public.complete_user_provisioning(
 ) returns jsonb language sql security invoker set search_path = ''
 as $$ select private.complete_user_provisioning(p_actor_id, p_email, p_display_name, p_role, p_invitation_id) $$;
 
+create function public.claim_user_provisioning_setup(
+  p_actor_id uuid, p_email text, p_invitation_id uuid, p_user_id uuid
+) returns jsonb language sql security invoker set search_path = ''
+as $$ select private.claim_user_provisioning_setup(p_actor_id, p_email, p_invitation_id, p_user_id) $$;
+
+create function public.record_user_provisioning_setup(
+  p_actor_id uuid, p_email text, p_invitation_id uuid, p_user_id uuid, p_claim_id uuid, p_sent boolean
+) returns void language sql security invoker set search_path = ''
+as $$ select private.record_user_provisioning_setup(p_actor_id, p_email, p_invitation_id, p_user_id, p_claim_id, p_sent) $$;
+
 create function public.bootstrap_super_admin(p_email text)
 returns jsonb language sql security invoker set search_path = ''
 as $$ select private.bootstrap_super_admin(p_email) $$;
@@ -165,17 +244,25 @@ as $$ select private.bootstrap_super_admin(p_email) $$;
 revoke all on function
   public.reserve_user_provisioning(uuid, text, text, text),
   public.complete_user_provisioning(uuid, text, text, text, uuid),
+  public.claim_user_provisioning_setup(uuid, text, uuid, uuid),
+  public.record_user_provisioning_setup(uuid, text, uuid, uuid, uuid, boolean),
   public.bootstrap_super_admin(text),
   private.reserve_user_provisioning(uuid, text, text, text),
   private.complete_user_provisioning(uuid, text, text, text, uuid),
+  private.claim_user_provisioning_setup(uuid, text, uuid, uuid),
+  private.record_user_provisioning_setup(uuid, text, uuid, uuid, uuid, boolean),
   private.bootstrap_super_admin(text)
 from public, anon, authenticated;
 
 grant execute on function
   public.reserve_user_provisioning(uuid, text, text, text),
   public.complete_user_provisioning(uuid, text, text, text, uuid),
+  public.claim_user_provisioning_setup(uuid, text, uuid, uuid),
+  public.record_user_provisioning_setup(uuid, text, uuid, uuid, uuid, boolean),
   public.bootstrap_super_admin(text),
   private.reserve_user_provisioning(uuid, text, text, text),
   private.complete_user_provisioning(uuid, text, text, text, uuid),
+  private.claim_user_provisioning_setup(uuid, text, uuid, uuid),
+  private.record_user_provisioning_setup(uuid, text, uuid, uuid, uuid, boolean),
   private.bootstrap_super_admin(text)
 to service_role;

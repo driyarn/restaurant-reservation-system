@@ -28,11 +28,22 @@ export async function provisionUser({clients, actor, email, displayName, role, a
     }
   }
 
-  const {error} = await anonymous.auth.resetPasswordForEmail(email, {
-    redirectTo: new URL('/?flow=recovery', appUrl).href
-  });
-  if (error) {
-    throw new AppError(503, 'SETUP_EMAIL_FAILED', 'The setup email could not be sent. Please try again.');
+  const setupArgs = {
+    p_actor_id: actor.id,
+    p_email: email,
+    p_invitation_id: invitation.invitation_id,
+    p_user_id: invitation.user_id
+  };
+  const redirectTo = new URL('/?flow=recovery', appUrl).href;
+  const setup = unwrap(await admin.rpc('claim_user_provisioning_setup', setupArgs));
+  if (!setup.sent) {
+    const {error} = await anonymous.auth.resetPasswordForEmail(email, {redirectTo});
+    unwrap(await admin.rpc('record_user_provisioning_setup', {
+      ...setupArgs, p_claim_id: setup.claim_id, p_sent: !error
+    }));
+    if (error) {
+      throw new AppError(503, 'SETUP_EMAIL_FAILED', 'The setup email could not be sent. Please try again.');
+    }
   }
 
   return unwrap(await admin.rpc('complete_user_provisioning', {
