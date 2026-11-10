@@ -1,0 +1,91 @@
+.home-hero {
+  background-image: var(--home-hero-image, url('/assets/1732c.png'));
+}
+
+@media (max-width: 800px) {
+  .home-hero {
+    background-image: linear-gradient(90deg, #083c3220, #083c3290), var(--home-hero-image, url('/assets/1732c.png'));
+  }
+}
+
+.settings-shell .content { padding: 22px 16px 40px; }
+.settings-shell .content:has(.settings-assets) { padding-top: 12px; }
+#website-settings > .section-heading h2 { font-size: 22px; }
+.settings-shell .sidebar nav { overflow-y: auto; }
+.settings-shell .wordmark { overflow: hidden; text-overflow: ellipsis; }
+#content-quick-search { width: 175px; min-height: 38px; background: #f3f1ed; border-color: #edeae3; }
+.settings-nav summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 41px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+.settings-nav summary::-webkit-details-marker { display: none; }
+.settings-nav summary:hover { background: #ffffff10; }
+.settings-nav summary.active { background: var(--gold); color: var(--green); }
+.settings-nav > div { border-left: 1px solid #ffffff16; margin: 0 0 0 16px; padding-left: 12px; }
+.sidebar .settings-nav a { min-height: 37px; padding: 6px 11px; font: inherit; }
+.sidebar .settings-nav a.selected { background: #d5b87822; color: var(--gold); }
+
+.settings-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  margin-bottom: 20px;
+  background: #fcf8ee;
+  border: 1px solid #e8d5ae;
+  border-radius: 12px;
+  color: #7b5d2b;
+}
+.settings-controls p { margin: 0; color: #87683b; font-size: 12px; }
+.settings-controls .btn-outline-primary { background: white; color: #7b5d2b; border-color: #e8d5ae; }
+.settings-general { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(235px, 1fr); gap: 20px; }
+.settings-general .panel { border-radius: 12px; margin-bottom: 20px; }
+.settings-general h2 { font-size: 21px; margin: 0 0 16px; }
+.settings-general .form-label { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; }
+.settings-general .form-control { background: #f8f7f4; border-color: #e9e5dc; }
+.settings-checklist .form-check {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f8f7f4;
+  font-size: 12px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.settings-checklist .form-check-input { margin: 0; flex: none; }
+.settings-checklist .form-check-input:checked { background-color: var(--green); border-color: var(--green); }
+.settings-published { margin-top: 20px; border-radius: 8px; background: #efece5; padding: 15px; }
+.settings-published .eyebrow { margin-bottom: 4px; }
+
+.settings-assets .offer-card { border-radius: 12px; }
+#website-settings [hidden] { display: none !important; }
+.settings-additional-assets summary { width: fit-content; cursor: pointer; color: var(--green); }
+.settings-assets .offer-body h3 { font: 600 14px 'DM Sans', Arial, sans-serif; }
+.settings-assets .offer-body p { margin: 0 0 16px; }
+.settings-assets .offer-image { display: block; height: auto; aspect-ratio: 1.95; }
+.settings-image { position: relative; }
+.settings-image-seasonTasting img { object-position: 50% 71%; }
+.settings-image-chefsTable img { object-position: 50% 54%; }
+.settings-image .badge { position: absolute; top: 12px; left: 12px; font-size: 10px; }
+.settings-preview-copy { columns: 2; margin-top: 12px; }
+.settings-preview-copy section { break-inside: avoid; margin-bottom: 16px; }
+.settings-preview-copy dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+.settings-preview figure { margin: 0; }
+.settings-preview .offer-image { height: 115px; border-radius: 8px; }
+.settings-preview figcaption { margin-top: 5px; }
+.settings-preview details { margin-bottom: 14px; }
+
+@media (max-width: 800px) {
+  #content-quick-search { width: min(28vw, 175px); }
+  .settings-general { grid-template-columns: 1fr; }
+  .settings-controls { flex-wrap: wrap; }
+  .settings-preview-copy { columns: 1; }
+}
