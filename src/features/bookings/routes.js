@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z,parse,uuid,text,paging } from '../../middleware/validate.js';
-import { requireRole } from '../../middleware/auth.js';
+import { OPERATIONAL_ROLES,requireRole } from '../../middleware/auth.js';
 import { AppError,unwrap } from '../../lib/errors.js';
 import { command,readCommand } from '../../lib/commands.js';
 import { bookingSchema,bookingPatch } from './schemas.js';
@@ -34,8 +34,8 @@ export function bookingRoutes() {
   r.patch('/bookings/:id',async(req,res)=>res.json({data:await command(req,'update_booking',{...parse(bookingPatch,req.body),id:parse(uuid,req.params.id)})}));
   r.post('/bookings/:id/cancel',async(req,res)=>res.json({data:await command(req,'cancel_booking',{...parse(z.object({reason:text(1000)}).strict(),req.body),id:parse(uuid,req.params.id)})}));
   r.post('/bookings/:id/cancel-request',async(req,res)=>res.json({data:await command(req,'request_cancellation',{...parse(z.object({reason:text(1000)}).strict(),req.body),id:parse(uuid,req.params.id)})}));
-  for(const action of ['confirm','complete'])r.post(`/bookings/:id/${action}`,requireRole('staff','admin'),async(req,res)=>res.json({data:await command(req,`${action}_booking`,{id:parse(uuid,req.params.id)})}));
-  r.get('/customers',requireRole('staff','admin'),async(req,res)=>{
+  for(const action of ['confirm','complete'])r.post(`/bookings/:id/${action}`,requireRole(...OPERATIONAL_ROLES),async(req,res)=>res.json({data:await command(req,`${action}_booking`,{id:parse(uuid,req.params.id)})}));
+  r.get('/customers',requireRole(...OPERATIONAL_ROLES),async(req,res)=>{
     const {limit,offset}=paging(req.query);
     const result=await req.db.from('profiles').select('id,display_name,phone,active,role',{count:'exact'}).eq('role','customer').eq('active',true).order('display_name').range(offset,offset+limit-1);
     res.json({data:unwrap(result),meta:{total:result.count,limit,offset}});

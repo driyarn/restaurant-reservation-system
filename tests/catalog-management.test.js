@@ -12,18 +12,18 @@ function app(role){
  const db={from(){let rows=offerings;return {select(){return this;},eq(k,v){rows=rows.filter(r=>r[k]===v);return this;},order(){return this;},range(){return this;},then(resolve){return Promise.resolve({data:rows,count:rows.length}).then(resolve);}};}};
  const app=express();app.use((req,res,next)=>{req.actor=role?{role}:null;req.db=db;next();});app.use(catalogRoutes({anonymous:db}));return app;
 }
-test('archived catalog inclusion is opt in and available only to administrators',async()=>{
+test('archived catalog inclusion is opt in and available only to Super Admin',async()=>{
  for(const table of ['packages','events','resources']){
-  assert.deepEqual((await request(app('admin')).get('/'+table)).body.data.map(r=>r.id),['active']);
-  assert.deepEqual((await request(app('admin')).get('/'+table+'?include_archived=true')).body.data.map(r=>r.id),['active','archived']);
-  for(const role of [null,'customer','staff'])assert.deepEqual((await request(app(role)).get('/'+table+'?include_archived=true')).body.data.map(r=>r.id),['active']);
+  assert.deepEqual((await request(app('super_admin')).get('/'+table)).body.data.map(r=>r.id),['active']);
+  assert.deepEqual((await request(app('super_admin')).get('/'+table+'?include_archived=true')).body.data.map(r=>r.id),['active','archived']);
+  for(const role of [null,'customer','staff','admin'])assert.deepEqual((await request(app(role)).get('/'+table+'?include_archived=true')).body.data.map(r=>r.id),['active']);
  }
 });
 function setup(){
  const dom=new JSDOM('<div id="app"></div><dialog id="dialog"></dialog><div id="notifications"></div>',{url:'https://example.com/'});
  Object.assign(globalThis,{window:dom.window,document:dom.window.document,location:dom.window.location,FormData:dom.window.FormData});
  const dialog=document.querySelector('dialog');dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;};
- state.user={role:'admin'};state.packages=[offerings[0]];state.events=[];state.resources=[];
+ state.user={role:'super_admin'};state.packages=[offerings[0]];state.events=[];state.resources=[];
  return dom;
 }
 test('catalog can filter archived rows and edit them without exposing them to shared selectors',async()=>{
@@ -56,12 +56,14 @@ test('archived event edits submit metadata while preserving historical schedule 
  form.elements.title.value='Corrected';form.requestSubmit();await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(payload,{title:'Corrected',venue:'Old venue',capacity:10});
  }finally{dom.window.close();}
 });
-test('customer roles are locked while account access and staff role changes stay available',async()=>{
+test('only Super Admin sees mutation controls, and only for Staff and Admin accounts',async()=>{
  const dom=setup();
  try {
   const users=[
    {id:'customer',display_name:'Customer',role:'customer',active:true},
-   {id:'staff',display_name:'Staff',role:'staff',active:true}
+   {id:'staff',display_name:'Staff',role:'staff',active:true},
+   {id:'admin',display_name:'Admin',role:'admin',active:true},
+   {id:'super',display_name:'Super Admin',role:'super_admin',active:true}
   ];
   const updates=[];
   globalThis.fetch=async(url,options={})=>{
@@ -70,18 +72,20 @@ test('customer roles are locked while account access and staff role changes stay
   };
   document.querySelector('#app').innerHTML=await usersView();
   bindUsers();
-  document.querySelector('[data-edit-user="customer"]').click();
+  assert.deepEqual([...document.querySelectorAll('[data-edit-user]')].map(button=>button.dataset.editUser),['staff','admin']);
+  document.querySelector('[data-edit-user="staff"]').click();
   const form=document.querySelector('dialog form');
-  assert.equal(form.elements.role.disabled,true);
-  assert.equal(form.elements.role.value,'customer');
-  assert.equal(form.elements.active.disabled,false);
+  assert.deepEqual([...form.elements.role.options].map(option=>option.value),['staff','admin']);
   form.elements.active.value='false';
   form.elements.reason.value='Temporarily disable account';
   form.requestSubmit();
   await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(updates,[['/api/users/customer',{active:false,reason:'Temporarily disable account'}]]);
+  assert.deepEqual(updates,[['/api/users/staff',{role:'staff',active:false,reason:'Temporarily disable account'}]]);
 
-  document.querySelector('[data-edit-user="staff"]').click();
-  assert.equal(document.querySelector('dialog form').elements.role.disabled,false);
+  state.user.role='admin';
+  document.querySelector('#app').innerHTML=await usersView();
+  bindUsers();
+  assert.equal(document.querySelectorAll('[data-edit-user]').length,0);
+  assert.equal(document.querySelectorAll('tbody tr').length,4);
  } finally {dom.window.close();}
 });

@@ -13,14 +13,14 @@ function apiApp(role,calls){
  const app=express();app.use(express.json());app.use((req,res,next)=>{req.actor=role?{role}:null;req.db={rpc:async(name,args)=>{calls.push({name,args});return {data:{id,archived:false,published:false}};}};next();});
  app.use(catalogRoutes());app.use(errorHandler);return app;
 }
-test('only admins may unarchive catalog records with a validated reason',async()=>{
+test('only Super Admin may unarchive catalog records with a validated reason',async()=>{
  for(const kind of ['packages','events','resources']){
   const calls=[];
-  const result=await request(apiApp('admin',calls)).post(`/${kind}/${id}/unarchive`).send({reason:'Restore for review'});
+  const result=await request(apiApp('super_admin',calls)).post(`/${kind}/${id}/unarchive`).send({reason:'Restore for review'});
   assert.equal(result.status,200);assert.deepEqual(calls,[{name:'app_command',args:{p_action:'unarchive_record',p_payload:{table:kind,id,reason:'Restore for review'}}}]);
-  for(const role of [null,'customer','staff'])assert.equal((await request(apiApp(role,[])).post(`/${kind}/${id}/unarchive`).send({reason:'Restore for review'})).status,403);
-  assert.equal((await request(apiApp('admin',[])).post(`/${kind}/${id}/unarchive`).send({reason:' '})).status,400);
-  assert.equal((await request(apiApp('admin',[])).post(`/${kind}/invalid/unarchive`).send({reason:'Restore for review'})).status,400);
+  for(const role of [null,'customer','staff','admin'])assert.equal((await request(apiApp(role,[])).post(`/${kind}/${id}/unarchive`).send({reason:'Restore for review'})).status,403);
+  assert.equal((await request(apiApp('super_admin',[])).post(`/${kind}/${id}/unarchive`).send({reason:' '})).status,400);
+  assert.equal((await request(apiApp('super_admin',[])).post(`/${kind}/invalid/unarchive`).send({reason:'Restore for review'})).status,400);
  }
 });
 
@@ -28,7 +28,7 @@ test('archived catalog rows offer confirmed unarchive and explain the draft stat
  const dom=new JSDOM('<div id="app"></div><dialog id="dialog"></dialog><div id="notifications"></div>',{url:'https://example.com/'});
  const globals={window:dom.window,document:dom.window.document,location:dom.window.location,FormData:dom.window.FormData,Event:dom.window.Event};Object.assign(globalThis,globals);
  document.querySelector('dialog').showModal=()=>document.querySelector('dialog').open=true;document.querySelector('dialog').close=()=>document.querySelector('dialog').open=false;
- state.user={role:'admin'};state.session=null;let saved;
+ state.user={role:'super_admin'};state.session=null;let saved;
  globalThis.fetch=async(url,options={})=>{if(options.method==='POST'){saved={url,body:JSON.parse(options.body)};return Response.json({data:{id,archived:false}});}return Response.json({data:[{id,title:'Old package',archived:true,published:false}]});};
  const timer=globalThis.setTimeout;globalThis.setTimeout=(fn,ms,...args)=>{const handle=timer(fn,ms,...args);handle.unref?.();return handle;};
  try{

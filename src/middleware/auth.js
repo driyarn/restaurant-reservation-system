@@ -1,4 +1,7 @@
 import { AppError, unwrap } from '../lib/errors.js';
+export const ADMIN_ROLES = ['admin', 'super_admin'];
+export const OPERATIONAL_ROLES = ['staff', ...ADMIN_ROLES];
+
 export function authMiddleware(clients) {
   return async (req,res,next) => {
     try {

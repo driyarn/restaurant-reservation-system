@@ -3,7 +3,7 @@ begin;
 insert into auth.users(id,email,raw_user_meta_data,is_anonymous) values
  ('12000000-0000-4000-8000-000000000001','archive-admin@example.invalid','{}',false),
  ('12000000-0000-4000-8000-000000000002','archive-customer@example.invalid','{}',false);
-update public.profiles set role='admin' where id='12000000-0000-4000-8000-000000000001';
+update public.profiles set role='super_admin' where id='12000000-0000-4000-8000-000000000001';
 insert into public.packages(id,title,unit_price_centavos,min_guests,max_guests,published,archived)
  values ('22000000-0000-4000-8000-000000000001','Archived package',1000,1,10,false,true);
 insert into public.resources(id,label,capacity,active,archived)

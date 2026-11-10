@@ -103,17 +103,18 @@ Unit/API/DOM tests run without PayMongo credentials. API tests open local loopba
 
 `tests/integration/database.sql` and `tests/integration/review-regressions.sql` are rollback-only SQL invariant suites, run as the trusted database owner on a dedicated development project. They create synthetic identities inside a transaction and roll back all changes.
 
-The real HTTP integration suite reads the main `.env` Supabase settings. Provision disposable accounts with Admin, Staff and Customer roles, then create ignored `.superpowers/qa-fixtures.json`:
+The real HTTP integration suite reads the main `.env` Supabase settings. Provision disposable accounts with Super Admin, Admin, Staff and Customer roles, then create ignored `.superpowers/qa-fixtures.json`:
 
 ```json
 [
+  {"id":"confirmed-super-admin-user-uuid","email":"qa-super-admin@example.invalid","password":"disposable-password"},
   {"id":"confirmed-admin-user-uuid","email":"qa-admin@example.invalid","password":"disposable-password"},
   {"id":"confirmed-staff-user-uuid","email":"qa-staff@example.invalid","password":"disposable-password"},
   {"id":"confirmed-customer-user-uuid","email":"qa-customer@example.invalid","password":"disposable-password"}
 ]
 ```
 
-Fixture emails identify the test roles by `admin`/`staff` substring. The suite writes generated record IDs to ignored `.superpowers/qa-records.json`. Remove only those disposable records/accounts through trusted test-project administration afterwards. QA credentials used during implementation are removed before handoff.
+The suite identifies each fixture's role from its active profile and writes generated record IDs to ignored `.superpowers/qa-records.json`. Remove only those disposable records/accounts through trusted test-project administration afterwards. QA credentials used during implementation are removed before handoff.
 
 Verified behavior includes registered-account login, role denials, catalog CRUD, persistence through a fresh application instance, concurrent last-seat purchases, exclusive-resource conflicts, cash-payment replay, full-payment tickets, duplicate check-in, expense/report calculations, paid assistance requests, reviewed/refund replay and archive/void history.
 

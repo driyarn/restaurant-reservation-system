@@ -144,17 +144,19 @@ test('modern webhook envelope receives a stable deduplication key on repeat deli
   assert.equal(receipts[0].args.p_payload.provider_event_id, receipts[1].args.p_payload.provider_event_id);
 });
 
-test('online refund reconciliation is admin only and verifies succeeded provider refund', async () => {
+test('online refund reconciliation is restricted to Admin and Super Admin and verifies provider success', async () => {
   const body = { amount_centavos: 5000, reason: 'Customer cancellation', provider_refund_id: 'ref_fixture', idempotency_key: 'refund-test' };
   const online = { ...payment, method: 'paymongo' };
   const staff = harness({ role: 'staff', payment: online });
   assert.equal((await request(staff.app).post(`/payments/${paymentId}/refunds`).send(body)).status, 403);
   assert.equal(staff.calls.length, 0);
-  const admin = harness({ role: 'admin', payment: online });
-  assert.equal((await request(admin.app).post(`/payments/${paymentId}/refunds`).send(body)).status, 201);
-  assert.equal(admin.calls[0].name, 'retrieveRefund');
-  assert.equal(admin.calls[1].name, 'finalize_provider_refund');
-  assert.equal(admin.calls[1].args.p_payload.actor_id, actorId);
+  for (const role of ['admin','super_admin']) {
+    const admin = harness({ role, payment: online });
+    assert.equal((await request(admin.app).post(`/payments/${paymentId}/refunds`).send(body)).status, 201);
+    assert.equal(admin.calls[0].name, 'retrieveRefund');
+    assert.equal(admin.calls[1].name, 'finalize_provider_refund');
+    assert.equal(admin.calls[1].args.p_payload.actor_id, actorId);
+  }
   const failed = harness({ role: 'admin', payment: online, refundAttributes: { status: 'processing' } });
   assert.equal((await request(failed.app).post(`/payments/${paymentId}/refunds`).send(body)).status, 422);
   assert.equal(failed.calls.some(call => call.args?.p_action === 'record_refund'), false);

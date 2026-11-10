@@ -5,8 +5,10 @@ export const date = value => value ? new Intl.DateTimeFormat('en-PH',{timeZone:'
 export const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 export const localDate = v => v ? new Date(new Date(v).getTime()+8*3600000).toISOString().slice(0,16) : '';
 export const utcDate = v => {if(!v)return undefined;if(!/^\d{4}-\d{2}-\d{2}T\d{2}:(00|15|30|45)$/.test(v))throw new Error('Choose a time in 15-minute intervals.');return new Date(v+':00+08:00').toISOString();};
-export const operational = () => ['staff','admin'].includes(state.user?.role);
-export const admin = () => state.user?.role==='admin';
+export const operational = () => state.user?.role==='staff'||admin();
+export const admin = () => ['admin','super_admin'].includes(state.user?.role);
+export const superAdmin = () => state.user?.role==='super_admin';
+export const roleLabels = {customer:'Customer',staff:'Staff',admin:'Admin',super_admin:'Super Admin'};
 export const uuid = () => crypto.randomUUID();
 export const title = row => row?.title || row?.package_title || row?.packages?.title || row?.events?.title || (row?.kind==='table'?'Table reservation':'Reservation');
 export const imgUrl = value => {try {const u=new URL(value,location.origin);return ['http:','https:'].includes(u.protocol)?esc(u.href):'';}catch{return '';}};

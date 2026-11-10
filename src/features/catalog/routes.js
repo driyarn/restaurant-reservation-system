@@ -17,19 +17,19 @@ export function catalogRoutes(clients) {
       if(!db)throw new AppError(503,'NOT_CONFIGURED','Supabase is not configured.');
       const {limit,offset}=paging(req.query);
       let q=db.from(table).select(table==='events'?'*,packages(*),resources(*)':'*',{count:'exact'}).order(table==='events'?'starts_at':'created_at',{ascending:table==='events'}).range(offset,offset+limit-1);
-      if(req.actor?.role!=='admin'||req.query.include_archived!=='true')q=q.eq('archived',false);
-      if(req.actor?.role!=='admin')q=q.eq(table==='resources'?'active':'published',true);
+      const managementRead=req.actor?.role==='super_admin'&&req.query.include_archived==='true';
+      if(!managementRead)q=q.eq('archived',false).eq(table==='resources'?'active':'published',true);
       const result=await q;const data=unwrap(result);
       res.json({data,meta:{total:result.count,limit,offset}});
     });
-    router.post(`/${table}`,requireRole('admin'),async(req,res)=>{
+    router.post(`/${table}`,requireRole('super_admin'),async(req,res)=>{
       const body=parse(schemas[table],req.body);
       if(table==='packages'&&body.image_url===null)body.image_url='';
       if(table==='packages'&&body.max_guests<body.min_guests)throw new AppError(400,'INVALID','Maximum guests must be at least minimum guests.');
       const data=table==='events'?await command(req,'upsert_event',body):unwrap(await req.db.from(table).insert(body).select().single());
       res.status(201).json({data});
     });
-    router.patch(`/${table}/:id`,requireRole('admin'),async(req,res)=>{
+    router.patch(`/${table}/:id`,requireRole('super_admin'),async(req,res)=>{
       const id=parse(uuid,req.params.id);
       const validated=parse(schemas[table].partial().refine(v=>Object.keys(v).length>0),req.body);
       // Zod defaults also apply inside optional schemas. PATCH must change only
@@ -43,12 +43,12 @@ export function catalogRoutes(clients) {
       }else data=unwrap(await req.db.from(table).update(body).eq('id',id).select().single());
       res.json({data});
     });
-    router.post(`/${table}/:id/unarchive`,requireRole('admin'),async(req,res)=>{
+    router.post(`/${table}/:id/unarchive`,requireRole('super_admin'),async(req,res)=>{
       const id=parse(uuid,req.params.id);
       const {reason}=parse(z.object({reason:text(1000).min(3)}).strict(),req.body);
       res.json({data:await command(req,'unarchive_record',{table,id,reason})});
     });
-    router.delete(`/${table}/:id`,requireRole('admin'),async(req,res)=>res.json({data:await command(req,'archive_record',{table,id:parse(uuid,req.params.id),reason:'Archived from catalog management'})}));
+    router.delete(`/${table}/:id`,requireRole('super_admin'),async(req,res)=>res.json({data:await command(req,'archive_record',{table,id:parse(uuid,req.params.id),reason:'Archived from catalog management'})}));
   }
   router.get('/availability',async(req,res)=>{
     const db=req.db || clients?.anonymous;

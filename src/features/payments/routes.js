@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { createHash } from 'node:crypto';
 import { z, parse, uuid, amount, text, paging } from '../../middleware/validate.js';
-import { requireRole } from '../../middleware/auth.js';
+import { ADMIN_ROLES, OPERATIONAL_ROLES, requireRole } from '../../middleware/auth.js';
 import { AppError, unwrap } from '../../lib/errors.js';
 import { command } from '../../lib/commands.js';
 import { createPaymongo } from './paymongo.js';
@@ -65,7 +65,7 @@ export function paymentRoutes({ config = {}, clients, paymongo } = {}) {
     res.json({ data: unwrap(result), meta: { total: result.count, limit, offset } });
   });
 
-  r.post('/bookings/:id/payments/cash', requireRole('staff', 'admin'), async (req, res) => {
+  r.post('/bookings/:id/payments/cash', requireRole(...OPERATIONAL_ROLES), async (req, res) => {
     const body = parse(cashInput, req.body);
     const booking_id = parse(uuid, req.params.id);
     const pending = unwrap(await req.db.from('payments').select('provider_checkout_id')
@@ -118,14 +118,14 @@ export function paymentRoutes({ config = {}, clients, paymongo } = {}) {
     res.status(201).json({ data: { ...finished, checkout_url: checkout.url } });
   });
 
-  r.post('/payments/:id/refunds', requireRole('staff', 'admin'), async (req, res) => {
+  r.post('/payments/:id/refunds', requireRole(...OPERATIONAL_ROLES), async (req, res) => {
     const body = parse(refundInput, req.body);
     const payment_id = parse(uuid, req.params.id);
     const payment = unwrap(await req.db.from('payments').select('*,bookings!inner(id,customer_id)').eq('id', payment_id).maybeSingle());
     if (!payment) throw new AppError(404, 'NOT_FOUND', 'This payment is not available.');
     if (payment.status !== 'paid') throw new AppError(409, 'PAYMENT_STATE', 'Only a confirmed payment can be refunded.');
     if (payment.method === 'paymongo') {
-      if (req.actor.role !== 'admin') throw new AppError(403, 'FORBIDDEN', 'An administrator must reconcile online refunds.');
+      if (!ADMIN_ROLES.includes(req.actor.role)) throw new AppError(403, 'FORBIDDEN', 'An administrator must reconcile online refunds.');
       if (!body.provider_refund_id) throw new AppError(400, 'REFUND_REFERENCE_REQUIRED', 'Enter the confirmed PayMongo refund reference.');
       ready();
       const refund = await providerRead(() => provider.retrieveRefund(body.provider_refund_id));
