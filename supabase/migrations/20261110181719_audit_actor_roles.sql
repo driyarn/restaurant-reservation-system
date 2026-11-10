@@ -27,6 +27,7 @@ as $$
 declare
   fields jsonb;
   action_name text := lower(tg_op);
+  actor_id uuid := auth.uid();
 begin
   if tg_op = 'UPDATE' then
     select jsonb_agg(key order by key) into fields
@@ -39,9 +40,11 @@ begin
     action_name := 'record_cash';
   elsif tg_table_name = 'refunds' then
     action_name := 'record_refund';
+    -- The trusted provider RPC writes the validated human actor on the refund row.
+    actor_id := new.created_by;
   end if;
   insert into public.audit_log (actor_id, action, entity_type, entity_id, details)
-  values (auth.uid(), action_name, tg_table_name, new.id,
+  values (actor_id, action_name, tg_table_name, new.id,
     jsonb_build_object('changed_fields', coalesce(fields, '[]'::jsonb)));
   return new;
 end;

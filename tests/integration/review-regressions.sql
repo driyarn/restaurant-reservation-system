@@ -3,9 +3,11 @@ begin;
 insert into auth.users(id,email,raw_user_meta_data,is_anonymous) values
  ('11000000-0000-4000-8000-000000000001','review-admin@example.invalid','{}',false),
  ('11000000-0000-4000-8000-000000000002','review-staff@example.invalid','{}',false),
- ('11000000-0000-4000-8000-000000000003','review-customer@example.invalid','{}',false);
+ ('11000000-0000-4000-8000-000000000003','review-customer@example.invalid','{}',false),
+ ('11000000-0000-4000-8000-000000000004','review-super-admin@example.invalid','{}',false);
 update public.profiles set role='admin' where id='11000000-0000-4000-8000-000000000001';
 update public.profiles set role='staff' where id='11000000-0000-4000-8000-000000000002';
+update public.profiles set role='super_admin' where id='11000000-0000-4000-8000-000000000004';
 insert into public.packages(id,title,unit_price_centavos,min_guests,max_guests,published) values ('21000000-0000-4000-8000-000000000001','Review package',10001,1,10,true);
 insert into public.resources(id,label,capacity) values ('31000000-0000-4000-8000-000000000001','Review room',10);
 insert into public.events(id,package_id,title,starts_at,ends_at,capacity,published) values ('41000000-0000-4000-8000-000000000001','21000000-0000-4000-8000-000000000001','Review event',now()+interval '20 days',now()+interval '20 days 2 hours',10,true);
@@ -16,6 +18,7 @@ do $$ declare b uuid; begin
  perform public.app_command('create_checkout_attempt',jsonb_build_object('booking_id',b,'idempotency_key','review-extra-checkout'));
 end $$;
 select set_config('request.jwt.claims','{"role":"service_role"}',true);
+set local role service_role;
 do $$ declare p public.payments; payload jsonb; extra jsonb; begin
  select * into p from public.payments where idempotency_key='review-extra-checkout';
  perform public.finalize_provider_checkout(jsonb_build_object('payment_id',p.id,'booking_id',p.booking_id,'provider_checkout_id','cs_review_extra','checkout_url','https://checkout.paymongo.com/review'));
@@ -27,6 +30,20 @@ do $$ declare p public.payments; payload jsonb; extra jsonb; begin
  perform public.finalize_provider_refund(jsonb_build_object('payment_id',extra->>'id','amount_centavos',10001,'reason','Return accidental excess receipt','idempotency_key','review-return-extra','provider_refund_id','ref_review_extra','actor_id','11000000-0000-4000-8000-000000000001'));
  if (select status from public.bookings where id=p.booking_id)<>'confirmed' then raise exception 'extra refund cancelled legitimate booking'; end if;
 end $$;
+reset role;
+select set_config('request.jwt.claims','{"sub":"11000000-0000-4000-8000-000000000004","role":"authenticated"}',true);
+set local role authenticated;
+do $$
+declare
+  activity jsonb := public.app_read('audit', '{"module":"refunds","role":"admin","q":"record refund"}');
+begin
+  if activity->>'total' is distinct from '1'
+    or activity#>>'{rows,0,actor_id}' is distinct from '11000000-0000-4000-8000-000000000001'
+    or activity#>>'{rows,0,actor_role}' is distinct from 'admin' then
+    raise exception 'Provider refund missing the validated Admin in the scoped audit log';
+  end if;
+end $$;
+reset role;
 -- A customer's first request controls the policy even when staff process later.
 select set_config('request.jwt.claims','{"sub":"11000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
 select public.app_command('create_booking','{"kind":"event","event_id":"41000000-0000-4000-8000-000000000001","guests":1,"idempotency_key":"review-cancel-booking"}');
