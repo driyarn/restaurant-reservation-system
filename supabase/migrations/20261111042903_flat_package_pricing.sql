@@ -85,6 +85,8 @@ do $migration$
 declare definition text:=replace(pg_get_functiondef('private.command(text,jsonb)'::regprocedure),E'\r\n',E'\n'); change record;
 begin
  for change in select * from (values
+ ($old$if p_action='create_booking' then$old$,$new$if p_action='create_booking' then
+  if p_payload ? 'id' then raise exception 'INVALID: id is only allowed when editing a booking'; end if;$new$),
  ($old$result jsonb; bid uuid;$old$,$new$quote jsonb; result jsonb; bid uuid;$new$),
  ($old$if not found or n<pk.min_guests or n>pk.max_guests then raise exception 'INVALID: package guest bounds or unpublished package'; end if;
    price:=pk.unit_price_centavos; title:=pk.title;$old$,$new$if not found then raise exception 'INVALID: unpublished package'; end if;

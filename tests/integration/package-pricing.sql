@@ -20,6 +20,16 @@ begin
  values(legacy_booking,c,c,'customer','package',p,room,start_time+interval '10 days',start_time+interval '10 days 2 hours',3,'pending','Original Season',11111,33333,'legacy-pricing',1,30);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',c,'role','authenticated')::text,true);
  execute 'set local role authenticated';
+ -- Direct authenticated RPC calls must reject edit-only input on creation.
+ -- Both a real saved ID and JSON null count as supplied edit-only fields.
+ for q in select jsonb_build_object('id',legacy_booking) union all select '{"id":null}'::jsonb loop
+  begin
+   perform public.app_command('create_booking',jsonb_build_object('kind','package','package_id',p,'resource_id',room,'starts_at',start_time+interval '2 days','guests',30,'idempotency_key','reject-edit-id')||q);
+   raise exception 'TEST: create_booking accepted edit-only id';
+  exception when others then
+   if sqlerrm<>'INVALID: id is only allowed when editing a booking' then raise; end if;
+  end;
+ end loop;
  q:=public.booking_quote(jsonb_build_object('kind','package','package_id',chef,'resource_id',room,'starts_at',start_time,'guests',12));
  if (q->>'total_centavos')::integer<>2000000 then raise exception 'Chef base price incorrect'; end if;
  q:=public.booking_quote(jsonb_build_object('kind','package','package_id',celebration,'resource_id',room,'starts_at',start_time,'guests',40));
