@@ -84,7 +84,9 @@ test('real Supabase HTTP workflow, roles, concurrency and accounting', {skip:fix
   });
   await t.test('paid cancellations persist assistance requests and manual refund review',async()=>{
     let r=await api('customer','post',`/bookings/${records.booking}/cancel-request`,{reason:'QA cancellation request'});assert.equal(r.status,200,JSON.stringify(r.body));assert.ok(r.body.data.cancellation_requested_at);
-    r=await api('staff','post',`/bookings/${records.booking}/cancel`,{reason:'QA staff cancellation'});assert.equal(r.status,200,JSON.stringify(r.body));assert.equal(r.body.data.refund_requires_review,true);
+    const requestId=r.body.data.cancellation_request_id;
+    r=await api('staff','post',`/bookings/${records.booking}/cancel`,{reason:'QA staff cancellation'});assert.equal(r.status,403,JSON.stringify(r.body));
+    r=await api('admin','post',`/bookings/${records.booking}/cancellation/${requestId}/approve`,{reason:'QA administrator approval'});assert.equal(r.status,200,JSON.stringify(r.body));assert.equal(r.body.data.refund_requires_review,true);
     const body={amount_centavos:4000,reason:'QA reviewed cash refund',idempotency_key:randomUUID()};
     r=await api('staff','post',`/payments/${records.payment}/refunds`,body);assert.equal(r.status,422,JSON.stringify(r.body));
     r=await api('admin','post',`/payments/${records.payment}/refunds`,body);assert.equal(r.status,201,JSON.stringify(r.body));records.refund=r.body.data.id;

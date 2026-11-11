@@ -101,10 +101,10 @@ reset role;
 -- Make the cash cancellation fall on the next Manila calendar day.
 update public.bookings set created_at=now()-interval '1 day' where idempotency_key='sql-paid-001';
 set local role authenticated;
-select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000005","role":"authenticated"}',true);
 do $$ declare b uuid; p uuid; x jsonb; begin
  select id into b from public.bookings where idempotency_key='sql-paid-001';
- x:=public.app_command('cancel_booking',jsonb_build_object('id',b,'reason','Confirmed cancellation'));
+ x:=public.app_command('approve_cancellation',jsonb_build_object('id',b,'request_id',(select cancellation_request_id from public.bookings where id=b),'reason','Confirmed cancellation'));
  if x->>'cancelled_reason' is distinct from 'Confirmed cancellation' then raise exception 'completed cancellation reason missing'; end if;
  if x->>'cancellation_reason' is distinct from 'Please review my paid cancellation' then raise exception 'assistance reason overwritten'; end if;
  if (x->>'refund_percent')::int<>100 then raise exception 'next Manila day refund policy wrong'; end if;

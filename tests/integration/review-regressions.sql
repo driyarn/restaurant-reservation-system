@@ -52,17 +52,20 @@ do $$ declare b uuid; begin
  select id into b from public.bookings where idempotency_key='review-cancel-booking';
  perform public.app_command('record_cash_payment',jsonb_build_object('booking_id',b,'amount_centavos',10001,'idempotency_key','review-cancel-cash'));
 end $$;
-update public.bookings set created_at=now()-interval '2 days',cancellation_requested_at=now()-interval '1 day',cancellation_reason='First request' where idempotency_key='review-cancel-booking';
+select set_config('request.jwt.claims','{"sub":"11000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+select public.app_command('request_cancellation',jsonb_build_object('id',(select id from public.bookings where idempotency_key='review-cancel-booking'),'reason','First request'));
+update public.bookings set created_at=now()-interval '2 days',cancellation_requested_at=now()-interval '1 day' where idempotency_key='review-cancel-booking';
+update public.cancellation_requests set requested_at=now()-interval '1 day' where booking_id=(select id from public.bookings where idempotency_key='review-cancel-booking');
 select set_config('request.jwt.claims','{"sub":"11000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
 do $$ declare b public.bookings; x jsonb; begin
  select * into b from public.bookings where idempotency_key='review-cancel-booking';
  x:=public.app_command('request_cancellation',jsonb_build_object('id',b.id,'reason','Repeated request'));
  if (x->>'cancellation_requested_at')::timestamptz is distinct from b.cancellation_requested_at then raise exception 'repeated request changed original policy timestamp'; end if;
 end $$;
-select set_config('request.jwt.claims','{"sub":"11000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select set_config('request.jwt.claims','{"sub":"11000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 do $$ declare b uuid; x jsonb; begin
  select id into b from public.bookings where idempotency_key='review-cancel-booking';
- x:=public.app_command('cancel_booking',jsonb_build_object('id',b,'reason','Staff honors first request'));
+ x:=public.app_command('approve_cancellation',jsonb_build_object('id',b,'request_id',(select cancellation_request_id from public.bookings where id=b),'reason','Administrator honors first request'));
  if (x->>'refund_percent')::int<>100 then raise exception 'staff delay changed next-day entitlement'; end if;
 end $$;
 -- Completion must not strand an unpaid package debt.

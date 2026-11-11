@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { z,parse,uuid,text,paging } from '../../middleware/validate.js';
-import { OPERATIONAL_ROLES,requireRole } from '../../middleware/auth.js';
+import { ADMIN_ROLES,OPERATIONAL_ROLES,requireRole } from '../../middleware/auth.js';
 import { AppError,unwrap } from '../../lib/errors.js';
 import { command,readCommand } from '../../lib/commands.js';
 import { bookingSchema,bookingPatch,bookingKind,quoteSchema } from './schemas.js';
-const select='*,packages(*),events(*),resources(*),profiles!bookings_customer_id_fkey(id,display_name,phone),payments(*,refunds(*))';
+const select='*,packages(*),events(*),resources(*),profiles!bookings_customer_id_fkey(id,display_name,phone),payments(*,refunds(*)),cancellation_requests!cancellation_requests_booking_id_fkey(*)';
 export function bookingTotals(booking) {
   const paid=(booking.payments||[]).filter(p=>p.status==='paid'&&!p.reconciliation_required).reduce((s,p)=>s+p.amount_centavos-(p.refunds||[]).reduce((n,r)=>n+r.amount_centavos,0),0);
   return {...booking,paid_centavos:paid,outstanding_centavos:Math.max(0,booking.total_centavos-paid)};
@@ -34,8 +34,9 @@ export function bookingRoutes() {
     res.status(201).json({data:await command(req,'create_booking',body)});
   });
   r.patch('/bookings/:id',async(req,res)=>res.json({data:await command(req,'update_booking',{...parse(bookingPatch,req.body),id:parse(uuid,req.params.id)})}));
-  r.post('/bookings/:id/cancel',async(req,res)=>res.json({data:await command(req,'cancel_booking',{...parse(z.object({reason:text(1000)}).strict(),req.body),id:parse(uuid,req.params.id)})}));
+  r.post('/bookings/:id/cancel',requireRole('customer',...ADMIN_ROLES),async(req,res)=>res.json({data:await command(req,'cancel_booking',{...parse(z.object({reason:text(1000)}).strict(),req.body),id:parse(uuid,req.params.id)})}));
   r.post('/bookings/:id/cancel-request',async(req,res)=>res.json({data:await command(req,'request_cancellation',{...parse(z.object({reason:text(1000)}).strict(),req.body),id:parse(uuid,req.params.id)})}));
+  for(const decision of ['approve','decline'])r.post(`/bookings/:id/cancellation/:requestId/${decision}`,requireRole(...ADMIN_ROLES),async(req,res)=>res.json({data:await command(req,`${decision}_cancellation`,{...parse(z.object({reason:text(1000)}).strict(),req.body),id:parse(uuid,req.params.id),request_id:parse(uuid,req.params.requestId)})}));
   for(const action of ['confirm','complete'])r.post(`/bookings/:id/${action}`,requireRole(...OPERATIONAL_ROLES),async(req,res)=>res.json({data:await command(req,`${action}_booking`,{id:parse(uuid,req.params.id)})}));
   r.get('/customers',requireRole(...OPERATIONAL_ROLES),async(req,res)=>{
     const {limit,offset}=paging(req.query);
