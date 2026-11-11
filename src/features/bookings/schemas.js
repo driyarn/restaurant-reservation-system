@@ -6,3 +6,5 @@ export const bookingSchema=z.object({kind:z.enum(['table','event','package']),gu
   if(v.kind==='package'&&!v.package_id)ctx.addIssue({code:'custom',path:['package_id'],message:'Choose a package.'});
 });
 export const bookingPatch=z.object({guests:z.number().int().min(1).max(1000).optional(),starts_at:quarterHour.optional(),resource_id:uuid.optional(),notes:z.string().trim().max(2000).optional()}).strict().refine(v=>Object.keys(v).length>0);
+export const bookingKind=z.enum(['table','event','package']);
+export const quoteSchema=z.object({id:uuid.optional(),kind:bookingKind.optional(),guests:z.number().int().min(1).max(1000),event_id:uuid.optional(),package_id:uuid.optional(),resource_id:uuid.optional(),starts_at:quarterHour.optional()}).strict().refine(v=>v.id||v.kind,'Choose a reservation type.');

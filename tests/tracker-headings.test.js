@@ -23,9 +23,9 @@ for(const role of ['admin','staff']){
  test(`${role} profile greets the user's first name`,async()=>{
   const dom=await page('profile',role);try{assert.equal(document.querySelector('.topbar h1').textContent,'Welcome, Alex!');}finally{dom.window.close();}
  });
- test(`${role} POS has one heading with the detailed description`,async()=>{
+ test(`${role} Transactions has one heading with the detailed description`,async()=>{
   const dom=await page('pos',role);try{
-   assert.equal([...document.querySelectorAll('h1,h2')].filter(e=>e.textContent==='Point of Sale').length,1);
+   assert.equal([...document.querySelectorAll('h1,h2')].filter(e=>e.textContent==='Transactions').length,1);
    assert.equal(document.querySelector('.topbar p').textContent,'Create an event package sale for a registered customer');
   }finally{dom.window.close();}
  });
