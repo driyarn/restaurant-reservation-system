@@ -21,7 +21,7 @@ select set_config('request.jwt.claims','{"role":"service_role"}',true);
 set local role service_role;
 do $$ declare p public.payments; payload jsonb; extra jsonb; begin
  select * into p from public.payments where idempotency_key='review-extra-checkout';
- perform public.finalize_provider_checkout(jsonb_build_object('payment_id',p.id,'booking_id',p.booking_id,'provider_checkout_id','cs_review_extra','checkout_url','https://checkout.paymongo.com/review'));
+ perform public.finalize_provider_checkout(jsonb_build_object('payment_id',p.id,'booking_id',p.booking_id,'provider_checkout_id','cs_review_extra','checkout_url','https://xen.to/review'));
  payload:=jsonb_build_object('booking_id',p.booking_id,'provider_checkout_id','cs_review_extra','provider_event_id','evt_review_first','provider_payment_id','pay_review_first','amount_centavos',10001,'currency','PHP');
  perform public.apply_provider_payment(payload);
  extra:=public.apply_provider_payment(payload||'{"provider_event_id":"evt_review_extra","provider_payment_id":"pay_review_extra"}');

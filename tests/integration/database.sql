@@ -134,6 +134,8 @@ reset role;
 set local role service_role;
 select set_config('request.jwt.claims','{"role":"service_role"}',true);
 do $$ declare p public.payments; failed boolean:=false; begin
+ -- Represent a pre-cutover PayMongo attempt; new attempts now use Xendit.
+ update public.payments set method='paymongo' where idempotency_key='sql-online-attempt';
  select * into p from public.payments where idempotency_key='sql-online-attempt';
  begin perform public.finalize_provider_checkout(jsonb_build_object('payment_id',p.id,'booking_id',p.booking_id,'provider_checkout_id','cs_sql_late','checkout_url','https://phishing.example/')); exception when others then if sqlerrm like 'INVALID:%' then failed:=true; else raise; end if; end;
  if not failed then raise exception 'checkout redirect host accepted'; end if;
