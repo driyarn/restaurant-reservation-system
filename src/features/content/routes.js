@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Router, raw } from 'express';
+import sharp from 'sharp';
 import { AppError, unwrap } from '../../lib/errors.js';
 import { requireRole } from '../../middleware/auth.js';
 import { parse, z } from '../../middleware/validate.js';
@@ -8,6 +9,8 @@ import { contentDefaults, imageSlots, textSlots } from '../../../public/js/websi
 const settings = '/settings/content';
 const bucketName = 'website-content';
 const maxImageBytes = 5 * 1024 * 1024;
+const maxImageDimension = 8192;
+const maxImagePixels = 16 * 1024 * 1024;
 const revision = z.number().int().min(0).max(2147483647);
 const assetId = z.uuid();
 const publishedColumns = 'published_revision,published_text,published_images';
@@ -58,6 +61,21 @@ function imageType(bytes) {
   return null;
 }
 
+async function isDecodableImage(bytes, type) {
+  try {
+    const image = sharp(bytes, { animated: true, failOn: 'warning', limitInputPixels: maxImagePixels });
+    const { format, width, height, pageHeight = height, pages = 1 } = await image.metadata();
+    if (`image/${format}` !== type || !width || !pageHeight ||
+        width > maxImageDimension || pageHeight > maxImageDimension || width * pageHeight * pages > maxImagePixels) {
+      return false;
+    }
+    await image.raw().toBuffer();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function contentRoutes(clients) {
   const router = Router();
   const db = clients?.admin;
@@ -94,7 +112,9 @@ export function contentRoutes(clients) {
     if (!Object.hasOwn(imageSlots, slot)) throw new AppError(400, 'INVALID', 'Choose an image slot.');
     const version = parse(z.string().regex(/^\d{1,10}$/).transform(Number).pipe(revision), req.query.revision);
     const type = imageType(req.body);
-    if (!type || !req.is(type)) throw new AppError(415, 'INVALID_IMAGE', 'Upload a JPEG, PNG, or WebP image.');
+    if (!type || !req.is(type) || !await isDecodableImage(req.body, type)) {
+      throw new AppError(415, 'INVALID_IMAGE', 'Upload a valid JPEG, PNG, or WebP up to 8192 pixels per side and 16 Mi pixels total.');
+    }
     const id = randomUUID();
     const path = `${slot}/${id}`;
     if ((await bucket().upload(path, req.body, { contentType: type })).error) throw unavailable();
