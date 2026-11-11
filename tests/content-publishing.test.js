@@ -151,6 +151,7 @@ test('customer navigation and app refresh load current published text and image 
   let revision = 1;
   let fail = false;
   globalThis.fetch = async url => {
+    if (url === '/api/content/promotions') return Response.json({ data: [] });
     if (url === '/api/content') {
       if (fail) return Response.json({ error: { message: 'Transient error' } }, { status: 503 });
       return Response.json({ data: { revision, text: { ...contentDefaults.text, restaurantName: 'Restaurant ' + revision },

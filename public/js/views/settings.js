@@ -1,3 +1,4 @@
+import {promotionsView, bindPromotions} from './promotions.js';
 import { api, closeModal, date, esc, formError, formFooter, modal, notify, state, submit } from '../core.js';
 import { imageSlots, textGroups } from '../website-content.js';
 
@@ -7,7 +8,9 @@ const allImages = Object.entries(imageSlots);
 const privateMedia = '/api/settings/content/media/';
 const titles = {
   '/settings/general': ['General Details', 'Edit customer-facing business information'],
-  '/settings/images': ['Image Details', 'Manage customer-facing imagery']
+  '/settings/images': ['Image Details', 'Manage customer-facing imagery'],
+  '/settings/announcements': ['Announcements', 'Publish banners and customer notifications'],
+  '/settings/boosts': ['Boosting', 'Feature published packages and events']
 };
 export const settingsTitle = path => titles[path]?.[0];
 export const settingsSubtitle = path => titles[path]?.[1];
@@ -111,6 +114,7 @@ function imageView(editor) {
 }
 
 export async function settingsView(path) {
+  if (['/settings/announcements','/settings/boosts'].includes(path)) return promotionsView(path);
   const editor = await api(endpoint);
   return `<div id="website-settings" data-revision="${editor.draft.revision}">
     ${path === '/settings/images' ? imageView(editor) : generalView(editor)}
@@ -169,6 +173,7 @@ function showPreview(editor, publish) {
 }
 
 export function bindSettings() {
+  if (document.querySelector('#promotion-settings')) return bindPromotions();
   const container = document.querySelector('#website-settings');
   const form = container.querySelector('#content-editor');
   let busy = false;

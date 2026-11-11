@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Router, raw } from 'express';
 import sharp from 'sharp';
 import { AppError, unwrap } from '../../lib/errors.js';
-import { requireRole } from '../../middleware/auth.js';
+import { authMiddleware, requireRole } from '../../middleware/auth.js';
 import { parse, z } from '../../middleware/validate.js';
 import { contentDefaults, imageSlots, textSlots } from '../../../public/js/website-content.js';
 
@@ -82,6 +82,46 @@ export function contentRoutes(clients) {
   const bucket = () => db.storage.from(bucketName);
   const read = async columns => unwrap(await db.from('website_content').select(columns).eq('id', true).single());
   const noStore = (req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); };
+  const instant = z.iso.datetime({ offset: true }).nullable().default(null);
+  const promotion = z.strictObject({
+    title: z.string().trim().min(1).max(120), message: z.string().trim().min(1).max(2000),
+    audience: z.enum(['public', 'customer']), status: z.enum(['draft', 'published', 'archived']),
+    placement: z.enum(['announcement', 'package', 'event']), target_id: z.uuid().nullable().default(null),
+    starts_at: instant, ends_at: instant
+  }).refine(v => !v.starts_at || !v.ends_at || Date.parse(v.ends_at) > Date.parse(v.starts_at), 'End must be after start.');
+  router.get('/content/promotions', noStore, (req, res, next) => {
+    if (req.headers.authorization) return authMiddleware(clients)(req, res, next);
+    next();
+  }, async (req, res) => {
+    if (!db) return res.json({ data: [] });
+    const result = await db.rpc('read_promotional_content', { p_customer: req.actor?.role === 'customer' });
+    if (['42883', 'PGRST202'].includes(result.error?.code)) return res.json({ data: [] });
+    res.json({ data: unwrap(result) });
+  });
+  for (const [resource, kind] of [['announcements', 'announcement'], ['boosts', 'boost']]) {
+    const base = '/settings/' + resource;
+    router.use(base, noStore, requireRole('super_admin'), (req, res, next) => db ? next() : next(unavailable()));
+    router.get(base, async (req, res) => {
+      res.json({ data: unwrap(await db.from('promotional_content').select('*').eq('kind', kind).order('created_at', { ascending: false })) });
+    });
+    const save = async (req, res) => {
+      const body = parse(promotion, req.body);
+      if (kind === 'announcement' ? body.placement !== 'announcement' || body.target_id !== null : body.placement === 'announcement' || !body.target_id) {
+        throw new AppError(400, 'INVALID', 'Choose a valid promotion placement and target.');
+      }
+      const id = req.params.id ? parse(z.uuid(), req.params.id) : null;
+      res.status(id ? 200 : 201).json({ data: unwrap(await db.rpc('change_promotional_content', {
+        p_actor: req.actor.id, p_id: id, p_kind: kind, p_action: 'save', p_content: body
+      })) });
+    };
+    router.post(base, save);
+    router.put(base + '/:id', save);
+    router.delete(base + '/:id', async (req, res) => {
+      res.json({ data: unwrap(await db.rpc('change_promotional_content', {
+        p_actor: req.actor.id, p_id: parse(z.uuid(), req.params.id), p_kind: kind, p_action: 'archive', p_content: {}
+      })) });
+    });
+  }
   async function change(actor, version, action, text = {}, images = {}) {
     return unwrap(await db.rpc('change_website_content', {
       p_actor: actor.id, p_revision: version, p_action: action, p_text: text, p_images: images

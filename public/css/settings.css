@@ -89,3 +89,29 @@
   .settings-controls { flex-wrap: wrap; }
   .settings-preview-copy { columns: 1; }
 }
+
+.promotion-grid { display:grid; grid-template-columns:minmax(300px,1fr) minmax(0,2fr); gap:20px; align-items:start; }
+.promotion-grid h2 { font-size:18px; }
+.promotion-settings .panel { margin-bottom:0; }
+.promotion-settings .panel-body { padding:20px; }
+.promotion-settings .form-label { text-transform:uppercase; font-size:10px; letter-spacing:1.1px; color:var(--muted); }
+.promotion-settings .form-control,.promotion-settings .form-select { background:#faf9f6; }
+.promotion-row {display:flex;gap:16px;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap;}
+.promotion-row[hidden] {display:none;}
+.promotion-row > img {width:16px;height:16px;box-sizing:content-box;padding:10px;background:#fff7e7;border-radius:8px;}
+.promotion-row > div {flex:1; min-width:130px;}
+.promotion-row strong {font-size:12px;}
+.promotion-settings .btn img {width:14px;height:14px;margin-right:6px;}
+.announcement-banner {background:#fff7e7;border:1px solid #edeae3;border-radius:8px;padding:16px 20px;margin-bottom:20px;overflow-wrap:anywhere;}
+.announcement-banner p {margin:4px 0 0;white-space:pre-wrap;}
+.public-home > .announcement-banner {margin:16px 24px;}
+.promotion-badge {background:#e4f1ea;color:#2d7a52;border-radius:8px;padding:8px 12px;margin-bottom:12px;overflow-wrap:anywhere;}
+.promotion-badge span {display:block;font-size:12px;white-space:pre-wrap;}
+.boost-settings .stats-grid {margin-bottom:20px;}
+@media(max-width:1000px){.promotion-grid {grid-template-columns:1fr;}}
+.boost-settings .promotion-grid {grid-template-columns:minmax(0,2.4fr) minmax(300px,1fr);}
+.boost-settings .promotion-grid > section:first-child {order:2;}
+.boost-settings .promotion-grid > section:last-child {order:1;}
+.promotion-row {border-color:var(--border);}
+@media(max-width:1000px){.boost-settings .promotion-grid {grid-template-columns:1fr;}.boost-settings .promotion-grid > section:first-child {order:0;}}
+.promotion-row > .promotion-thumbnail {width:88px;height:62px;object-fit:cover;padding:0;background:#faf9f6;border-radius:8px;}

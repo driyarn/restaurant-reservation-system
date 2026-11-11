@@ -16,7 +16,9 @@ function shell(path,body){const u=state.user;const initial=u.display_name.split(
 function bindShell(){document.querySelector('#sign-out')?.addEventListener('click',async()=>{try{const {error}=await state.client.auth.signOut();if(error)throw error;state.user=null;state.session=null;location.hash='/signin';await render();}catch(e){notify(e.message,true);}});const toggle=()=>{const s=document.querySelector('.app-shell');s.classList.toggle('nav-open');document.querySelector('.menu-toggle').setAttribute('aria-expanded',s.classList.contains('nav-open'));};document.querySelector('.menu-toggle')?.addEventListener('click',toggle);document.querySelector('.mobile-backdrop')?.addEventListener('click',toggle);document.querySelector('#header-reservation')?.addEventListener('click',()=>bookingForm());}
 async function publishedContent() {
  try {
-  return await api('/content');
+  const [content, promotions] = await Promise.all([api('/content'), api('/content/promotions').catch(() => [])]);
+  state.promotions = promotions;
+  return content;
  } catch {
   return null;
  }
