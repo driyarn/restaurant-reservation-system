@@ -1,13 +1,14 @@
 import { api, esc, state, date, localDate, imgUrl, formError, notify, modal, closeModal, submit } from '../core.js';
 
+const audienceAllowed = item => item.audience !== 'customer' || (state.user?.role === 'customer' && Boolean(state.session));
 const icon = name => `<img src="/assets/${name}.svg" alt="">`;
 export function announcementBanners(home = false) {
- return (state.promotions || []).filter(p => p.kind === 'announcement' && (!home || p.audience !== 'customer')).map(p =>
+ return (state.promotions || []).filter(p => p.kind === 'announcement' && audienceAllowed(p) && (!home || p.audience !== 'customer')).map(p =>
   `<aside class="announcement-banner" aria-label="Announcement"><strong>${esc(p.title)}</strong><p>${esc(p.message)}</p></aside>`).join('');
 }
 export function boostBadge(p, event) {
  if (!p.published || p.archived) return '';
- return (state.promotions || []).filter(b => b.kind === 'boost' && b.placement === (event ? 'event' : 'package') && b.target_id === p.id).map(b =>
+ return (state.promotions || []).filter(b => b.kind === 'boost' && audienceAllowed(b) && b.placement === (event ? 'event' : 'package') && b.target_id === p.id).map(b =>
   `<div class="promotion-badge"><strong>${esc(b.title)}</strong><span>${esc(b.message)}</span></div>`).join('');
 }
 const statusOf = row => row.status === 'published' ? row.starts_at && new Date(row.starts_at) > new Date() ? 'Scheduled' : row.ends_at && new Date(row.ends_at) <= new Date() ? 'Expired' : 'Live' : row.status === 'draft' ? 'Draft' : 'Archived';
