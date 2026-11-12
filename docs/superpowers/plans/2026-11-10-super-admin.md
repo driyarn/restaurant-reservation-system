@@ -1,5 +1,7 @@
 # Super Admin Implementation Plan
 
+**Delivery status — 2026-11-12:** All eight implementation tasks, staged development migrations, and final review fixes are delivered on `codex/super-admin`. The checklist below preserves the approved plan. See the [delivery and verification record](../reports/2026-11-12-super-admin-delivery.md) for completed evidence and the remaining real Xendit/live Auth verification prerequisites; do not restart these tasks from this original checklist.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Deliver Super Admin access, content publishing, and the revised reservation and payment workflows in three runnable stages.
