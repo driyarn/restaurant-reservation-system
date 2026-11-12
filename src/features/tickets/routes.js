@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import QRCode from 'qrcode';
 import { z,parse,uuid,paging } from '../../middleware/validate.js';
-import { requireRole } from '../../middleware/auth.js';
+import { OPERATIONAL_ROLES,requireRole } from '../../middleware/auth.js';
 import { AppError,unwrap } from '../../lib/errors.js';
 import { command } from '../../lib/commands.js';
 export function ticketRoutes() {
@@ -17,6 +17,6 @@ export function ticketRoutes() {
   }
   r.get('/tickets/:id',async(req,res)=>res.json({data:await ticket(req)}));
   r.get('/tickets/:id/qr',async(req,res)=>{const row=await ticket(req);res.set('Cache-Control','private, no-store').type('png').send(await QRCode.toBuffer(row.code,{width:256,margin:2}));});
-  r.post('/tickets/check-in',requireRole('staff','admin'),async(req,res)=>res.json({data:await command(req,'check_in_ticket',parse(z.object({code:uuid,event_id:uuid}).strict(),req.body))}));
+  r.post('/tickets/check-in',requireRole(...OPERATIONAL_ROLES),async(req,res)=>res.json({data:await command(req,'check_in_ticket',parse(z.object({code:uuid,event_id:uuid}).strict(),req.body))}));
   return r;
 }

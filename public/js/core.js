@@ -1,20 +1,33 @@
-export const state = {client:null,session:null,user:null,config:{},packages:[],events:[],resources:[]};
+import { contentDefaults } from './website-content.js';
+
+export const state = {client:null,session:null,user:null,config:{},packages:[],events:[],resources:[],content:contentDefaults};
 export const esc = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const money = value => new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP'}).format(Number(value||0)/100);
 export const date = value => value ? new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'}).format(new Date(value)) : '—';
 export const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 export const localDate = v => v ? new Date(new Date(v).getTime()+8*3600000).toISOString().slice(0,16) : '';
 export const utcDate = v => {if(!v)return undefined;if(!/^\d{4}-\d{2}-\d{2}T\d{2}:(00|15|30|45)$/.test(v))throw new Error('Choose a time in 15-minute intervals.');return new Date(v+':00+08:00').toISOString();};
-export const operational = () => ['staff','admin'].includes(state.user?.role);
-export const admin = () => state.user?.role==='admin';
+export const operational = () => state.user?.role==='staff'||admin();
+export const admin = () => ['admin','super_admin'].includes(state.user?.role);
+export const superAdmin = () => state.user?.role==='super_admin';
+export const roleLabels = {customer:'Customer',staff:'Staff',admin:'Admin',super_admin:'Super Admin'};
 export const uuid = () => crypto.randomUUID();
 export const title = row => row?.title || row?.package_title || row?.packages?.title || row?.events?.title || (row?.kind==='table'?'Table reservation':'Reservation');
 export const imgUrl = value => {try {const u=new URL(value,location.origin);return ['http:','https:'].includes(u.protocol)?esc(u.href):'';}catch{return '';}};
 export function notify(message,bad=false){const el=document.createElement('div');el.className='notice '+(bad?'notice-error':'');el.textContent=message;document.querySelector('#notifications').append(el);setTimeout(()=>el.remove(),7000);}
-export async function api(path,{method='GET',body,blob=false}={},retry=true){
- const headers={};if(state.session?.access_token)headers.Authorization=`Bearer ${state.session.access_token}`;if(body!==undefined)headers['Content-Type']='application/json';
- const response=await fetch('/api'+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
- if(response.status===401&&retry&&state.client){const {data,error}=await state.client.auth.refreshSession();if(!error&&data.session){state.session=data.session;return api(path,{method,body,blob},false);}}
+export function websiteText(key) {
+ const value = state.content?.text?.[key] ?? contentDefaults.text[key];
+ if (key === 'restaurantName') return value;
+ return value.replaceAll('{restaurantName}', () => websiteText('restaurantName'));
+}
+export const contentText = key => esc(websiteText(key));
+export const contentImage = key => esc(state.content?.images?.[key] ?? contentDefaults.images[key]);
+export const contactTelephone = () => websiteText('telephone').replace(/[^+\d]/g, '');
+export async function api(path,{method='GET',body,blob=false,contentType='application/json'}={},retry=true){
+ const headers={};if(state.session?.access_token)headers.Authorization=`Bearer ${state.session.access_token}`;if(body!==undefined)headers['Content-Type']=contentType;
+ const payload=body!==undefined&&contentType==='application/json'?JSON.stringify(body):body;
+ const response=await fetch('/api'+path,{method,headers,body:payload});
+ if(response.status===401&&retry&&state.client){const {data,error}=await state.client.auth.refreshSession();if(!error&&data.session){state.session=data.session;return api(path,{method,body,blob,contentType},false);}}
  if(response.ok&&blob)return response.blob();let result;try{result=await response.json();}catch{throw new Error('The server returned an unexpected response. Please try again.');}
  if(!response.ok){const e=new Error(result.error?.message||'Unable to complete this request.');e.fields=result.error?.fields;e.code=result.error?.code;throw e;}
  if(method==='GET'&&Array.isArray(result.data)&&result.meta?.total>result.data.length&&!/[?&](offset|limit)=/.test(path)){const rows=[...result.data];for(let offset=result.meta.limit||rows.length;offset<Math.min(result.meta.total,100000);offset+=200){const page=await api(path+(path.includes('?')?'&':'?')+`limit=200&offset=${offset}`);rows.push(...page);if(page.length<200)break;}return rows;}
@@ -47,7 +60,7 @@ export function formFooter(text='Save changes'){return `<div data-form-error cla
 export function modal(name,content,{wide=false}={}){const d=document.querySelector('#dialog');d.className=wide?'dialog-wide':'';d.innerHTML=`<header class="dialog-header"><h2 id="dialog-title">${esc(name)}</h2><button class="btn-close" type="button" aria-label="Close dialog" data-close></button></header><div class="dialog-body">${content}</div>`;d.querySelector('[data-close]').onclick=()=>d.close();bindPasswordToggles();if(!d.open)d.showModal();return d;}
 export function closeModal(){document.querySelector('#dialog').close();}
 export async function confirmation(name,detail,action,{reason=false,label='Confirm'}={}){const d=modal(name,`<p>${esc(detail)}</p><form>${reason?field('reason','Reason',{type:'textarea',attrs:'minlength="3" maxlength="1000"'}):''}${formFooter(label)}</form>`);d.querySelector('form').onsubmit=e=>{e.preventDefault();submit(e.target,async values=>{await action(values);closeModal();});};}
-export const icon = (name) => `<img class="nav-icon" alt="" src="/assets/${({home:'120c1.svg',reservations:'44a25.svg',packages:'fb224.svg',tickets:'cc8d6.svg',pos:'54234.svg',accounting:'9aaae.svg',users:'d1676.svg',profile:'5d4de.svg',logout:'4454f.svg'})[name]||'120c1.svg'}">`;
+export const icon = (name) => `<img class="nav-icon" alt="" src="/assets/${({home:'120c1.svg',reservations:'44a25.svg',packages:'fb224.svg',tickets:'cc8d6.svg',pos:'54234.svg',accounting:'9aaae.svg',audit:'342a3.svg',users:'d1676.svg',profile:'5d4de.svg',logout:'4454f.svg'})[name]||'120c1.svg'}">`;
 export function stats(items){return `<div class="stats-grid">${items.map(([label,value,detail])=>`<article class="stat-card"><span class="eyebrow">${esc(label)}</span><strong>${esc(value)}</strong>${detail?`<small>${esc(detail)}</small>`:''}</article>`).join('')}</div>`;}
 export function table(headers,rows){return `<div class="table-responsive"><table class="table align-middle"><thead><tr>${headers.map(x=>`<th scope="col">${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;}
 export function requireLogin(){if(!state.user){location.hash='/signin';return false;}return true;}

@@ -1,0 +1,38 @@
+import { AppError } from '../../lib/errors.js';
+const identifier=/^[A-Za-z0-9_-]{1,128}$/;
+const hosts=new Set(['xen.to','dev.xen.to','checkout.xendit.co','checkout-staging.xendit.co']);
+const unavailable=()=>new AppError(503,'XENDIT_UNAVAILABLE','Xendit checkout is unavailable. Ask an administrator to review the payment configuration.');
+export function phpToCentavos(value) {
+ if(typeof value!=='number'||!Number.isFinite(value)||value<=0) return null;
+ const cents=Math.round(value*100);
+ return Number.isSafeInteger(cents)&&Math.abs(value*100-cents)<0.000001?cents:null;
+}
+export function checkoutUrl(value) {
+ try {const url=new URL(value);if(url.protocol!=='https:'||!hosts.has(url.hostname)||url.port||url.username||url.password)throw unavailable();return url.href;}catch{throw unavailable();}
+}
+/** Server-only adapter. A local database claim, not an undocumented provider
+ * idempotency header, prevents multiple POSTs after uncertain creation. */
+export function createXendit({secretKey,baseUrl,fetchImpl=fetch}={}) {
+ async function request(path,{body,version}={}) {
+  if(!secretKey)throw unavailable();
+  try {
+   const res=await fetchImpl(`https://api.xendit.co${path}`,{method:body?'POST':'GET',headers:{Authorization:`Basic ${Buffer.from(`${secretKey}:`).toString('base64')}`,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{}),...(version?{'api-version':'2024-11-11'}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(15000),redirect:'error'});
+   if(!res.ok)throw unavailable();const json=await res.json();if(!json||typeof json!=='object'||Array.isArray(json))throw unavailable();return json;
+  }catch{throw unavailable();}
+ }
+ function validId(id,prefix){if(typeof id!=='string'||!identifier.test(id)||!id.startsWith(prefix))throw new AppError(400,'INVALID_PAYMENT_INPUT','Invalid provider reference.');}
+ return {
+  async createCheckout({booking,amountCentavos,referenceId,expiresAt}={}) {
+   if(!booking?.id||!Number.isSafeInteger(amountCentavos)||amountCentavos<1||!identifier.test(referenceId||'')||referenceId.length>64)throw new AppError(400,'INVALID_PAYMENT_INPUT','A valid booking, integer amount and payment reference are required.');
+   let origin;try{origin=new URL(baseUrl);if(origin.protocol!=='https:'||origin.username||origin.password)throw unavailable();}catch{throw unavailable();}
+   if(!Number.isFinite(Date.parse(expiresAt))||Date.parse(expiresAt)-Date.now()<10*60000)throw new AppError(409,'CHECKOUT_HOLD_TOO_SHORT','At least ten minutes must remain in the reservation hold.');
+   const data=await request('/sessions',{body:{reference_id:referenceId,session_type:'PAY',mode:'PAYMENT_LINK',capture_method:'AUTOMATIC',allow_save_payment_method:'DISABLED',amount:amountCentavos/100,currency:'PHP',country:'PH',expires_at:expiresAt,description:booking.package_name||'Booking payment',success_return_url:new URL('/?payment=success',origin).href,cancel_return_url:new URL('/?payment=cancelled',origin).href}});
+   validId(data.payment_session_id,'ps-');
+   if(data.reference_id!==referenceId||data.session_type!=='PAY'||data.mode!=='PAYMENT_LINK'||data.capture_method!=='AUTOMATIC'||data.currency!=='PHP'||data.country!=='PH'||phpToCentavos(data.amount)!==amountCentavos)throw unavailable();
+   return {id:data.payment_session_id,url:checkoutUrl(data.payment_link_url),expiresAt:data.expires_at||expiresAt};
+  },
+  async retrieveCheckout(id){validId(id,'ps-');return request(`/sessions/${id}`);},
+  async retrievePayment(id){validId(id,'py-');return request(`/v3/payments/${id}`,{version:true});},
+  async retrieveRefund(id){validId(id,'rfd-');return request(`/v3/refunds/${id}`,{version:true});},
+ };
+}

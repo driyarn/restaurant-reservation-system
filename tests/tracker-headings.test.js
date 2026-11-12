@@ -14,7 +14,7 @@ async function page(path,role){
  window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:{access_token:'test'}},error:null}),onAuthStateChange:()=>{}}})};
  globalThis.fetch=async url=>Response.json({data:url==='/api/config'?{supabaseUrl:'https://test.supabase.co',supabasePublishableKey:'test'}:url==='/api/me'?user:[]});
  await import(`../public/js/app.js?headings=${++version}`);
- for(let i=0;i<30&&!document.querySelector('.topbar');i++)await new Promise(resolve=>setImmediate(resolve));
+ for(let i=0;i<100&&!document.querySelector('.topbar');i++)await new Promise(resolve=>setTimeout(resolve,10));
  assert.ok(document.querySelector('.topbar'),document.body.textContent);
  return dom;
 }
@@ -23,9 +23,9 @@ for(const role of ['admin','staff']){
  test(`${role} profile greets the user's first name`,async()=>{
   const dom=await page('profile',role);try{assert.equal(document.querySelector('.topbar h1').textContent,'Welcome, Alex!');}finally{dom.window.close();}
  });
- test(`${role} POS has one heading with the detailed description`,async()=>{
+ test(`${role} Transactions has one heading with the detailed description`,async()=>{
   const dom=await page('pos',role);try{
-   assert.equal([...document.querySelectorAll('h1,h2')].filter(e=>e.textContent==='Point of Sale').length,1);
+   assert.equal([...document.querySelectorAll('h1,h2')].filter(e=>e.textContent==='Transactions').length,1);
    assert.equal(document.querySelector('.topbar p').textContent,'Create an event package sale for a registered customer');
   }finally{dom.window.close();}
  });
@@ -41,12 +41,23 @@ for(const role of ['admin','staff']){
   }finally{dom.window.close();}
  });
 }
-test('admin catalog has one management heading, detailed description and add action',async()=>{
- const dom=await page('catalog','admin');try{
+test('Super Admin can open Catalog directly and sees its navigation and add action',async()=>{
+ const dom=await page('catalog','super_admin');try{
+  assert.equal(location.hash,'#/catalog');
+  assert.ok(document.querySelector('.sidebar a[href="#/catalog"][aria-current="page"]'));
   assert.equal(document.querySelector('.topbar h1').textContent,'Catalog Management');
   assert.equal(document.querySelector('.topbar p').textContent,'Manage dining packages, scheduled events and bookable resources');
   assert.equal([...document.querySelectorAll('h1,h2')].filter(e=>/catalog/i.test(e.textContent)).length,1);
   assert.ok(document.querySelector('#add-catalog'));
+ }finally{dom.window.close();}
+});
+test('Admin opening Catalog directly is redirected and retains Accounting and the user directory',async()=>{
+ const dom=await page('catalog','admin');try{
+  assert.equal(location.hash,'#/dashboard');
+  assert.equal(document.querySelector('.sidebar a[href="#/catalog"]'),null);
+  assert.equal(document.querySelector('#add-catalog'),null);
+  assert.ok(document.querySelector('.sidebar a[href="#/accounting"]'));
+  assert.ok(document.querySelector('.sidebar a[href="#/users"]'));
  }finally{dom.window.close();}
 });
 test('customer Events and Reservations uses its own browser title',async()=>{

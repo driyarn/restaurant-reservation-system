@@ -12,7 +12,10 @@ export function loadConfig(env = process.env) {
     supabaseSecretKey: env.SUPABASE_SECRET_KEY || '',
     paymongoSecretKey: env.PAYMONGO_SECRET_KEY || '',
     paymongoWebhookSecret: env.PAYMONGO_WEBHOOK_SECRET || '',
+    xenditSecretKey: env.XENDIT_SECRET_KEY || '',
+    xenditWebhookToken: env.XENDIT_WEBHOOK_TOKEN || '',
+    legacyPaymentsEnabled: Boolean(env.PAYMONGO_SECRET_KEY && env.PAYMONGO_WEBHOOK_SECRET && env.SUPABASE_SECRET_KEY),
     databaseConfigured: Boolean(supabaseUrl && env.SUPABASE_PUBLISHABLE_KEY),
-    paymentsEnabled: Boolean(env.PAYMONGO_SECRET_KEY && env.PAYMONGO_WEBHOOK_SECRET && env.SUPABASE_SECRET_KEY),
+    paymentsEnabled: Boolean(env.XENDIT_SECRET_KEY && env.XENDIT_WEBHOOK_TOKEN && env.SUPABASE_SECRET_KEY && new URL(appUrl).protocol === 'https:'),
   };
 }
