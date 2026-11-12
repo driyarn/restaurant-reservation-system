@@ -1,6 +1,6 @@
 # Restaurant Reservation with Event Registration and Ticketing System
 
-A working Bootstrap and vanilla JavaScript application served by Express, with Supabase Auth/Postgres persistence. The interface follows the supplied Krusty Krab Figma design. POS and accounting focus on event packages, reservations and payments. Food ordering, walk-ins and ingredient inventory are excluded.
+A working Bootstrap and vanilla JavaScript application served by Express, with Supabase Auth/Postgres persistence. The interface follows the supplied Krusty Krab Figma design. Transactions and accounting focus on event packages, reservations and payments. Food ordering, walk-ins and ingredient inventory are excluded.
 
 ## Run locally
 
@@ -34,8 +34,8 @@ From **User Management → Invite Staff or Admin**, enter the recipient's displa
 | Role | Main workflows |
 | --- | --- |
 | Customer | Browse packages/events; reserve tables/private packages; register for events; view/edit eligible bookings; request paid cancellation assistance; view tickets, receipts and profile. |
-| Staff | Registered-customer POS; reservation confirmation; cash deposits/balances; paid cancellation processing; policy-eligible cash refunds; event ticket check-in. |
-| Admin | Staff workflows plus read-only user directory, expenses, accounting and CSV export, manual refund review and online reconciliation. |
+| Staff | Registered-customer Transactions; eligible reservation confirmation; cash deposits/balances; cancellation requests with reasons; policy-eligible cash refunds; event ticket check-in. |
+| Admin | Staff workflows plus cancellation approval/decline, read-only user directory, expenses, accounting and CSV export, manual refund review and online reconciliation. |
 | Super Admin | Admin workflows plus catalog, resource and event management, Staff and Admin invitations, and account access management. |
 
 ## Supabase configuration
@@ -53,30 +53,32 @@ For a **new empty project**, apply the files in `supabase/migrations/` in order 
 
 `npm.cmd run seed` requires the server-only key and inserts missing development catalog entries without overwriting existing changes. Seeds include future events and original local imagery; they create no accounts, reviews, payments or balances.
 
-## PayMongo test checkout
+## Xendit test checkout and legacy PayMongo
 
 Cash payments are functional. Online checkout is implemented but remains disabled until these server-only values are set:
 
 ```text
 SUPABASE_SECRET_KEY=your_server_only_supabase_secret
-PAYMONGO_SECRET_KEY=sk_test_...
-PAYMONGO_WEBHOOK_SECRET=your_test_webhook_signing_secret
-APP_URL=http://localhost:3000
+XENDIT_SECRET_KEY=your_xendit_test_secret
+XENDIT_WEBHOOK_TOKEN=your_xendit_callback_token
+APP_URL=https://your-test-app.example
 ```
 
-Register a reachable HTTPS test webhook pointing to `/api/webhooks/paymongo` for `checkout_session.payment.paid`. Local development requires an explicitly configured HTTPS tunnel. Configure the app origin/return URL to match the address being used. Live PayMongo keys are rejected. Never expose secret keys in frontend code or commit `.env`.
+Register a reachable HTTPS Xendit callback pointing to `/api/webhooks/xendit`. Local development requires an explicitly configured HTTPS tunnel; an HTTP `APP_URL` or missing server credentials disables new checkout. Configure the app origin/return URL to match the address being used. Never expose secret keys in frontend code or commit `.env`.
 
-The browser return page does not mark bookings paid. A signed, verified provider webhook applies the receipt atomically. Online refunds are initiated in PayMongo externally; Admin enters the succeeded refund ID so the server can verify and reconcile it. Unallocated/late/excess receipts are kept separately for review. Read [payment integration details](docs/payments.md).
+The browser return page does not mark bookings paid. The server checks the callback token, retrieves the Xendit session and payment, and verifies their stored identity, PHP amount and succeeded capture before atomically applying a receipt. Admin or Super Admin may reconcile money already returned externally by entering its completed refund ID; server retrieval verifies the original payment, amount, currency and succeeded status. The app does not send refunds automatically. Unallocated/late/excess receipts remain available for review. Read [payment integration details](docs/payments.md).
 
-Real PayMongo checkout, webhook delivery and refund retrieval have **not** been verified with provider credentials. Provider adapters, signatures, payload validation, idempotency and service-only database operations have automated coverage.
+Keep server-only `PAYMONGO_SECRET_KEY` and `PAYMONGO_WEBHOOK_SECRET` only for outstanding legacy attempts and refunds. `/api/webhooks/paymongo` retains signed test-webhook verification and provider retrieval. Existing PayMongo receipts remain readable; new checkout uses Xendit and never creates PayMongo sessions.
+
+Real Xendit session creation, callback delivery and refund retrieval have **not** been verified with provider credentials or a reachable HTTPS endpoint. Automated provider fixtures and isolated SQL tests verify application behavior, not live interoperability. Keep new checkout disabled until the separate configured test integration succeeds; legacy PayMongo provider interoperability is also unverified.
 
 ## Business rules
 
 - PHP amounts are stored as integer centavos. Booking times display in Asia/Manila. Catalog prices are snapshotted when booking.
-- Table and private-package bookings require Staff confirmation. Private bookings occupy an independently reservable table/room exclusively. Scheduled events may reserve one exclusive resource; guest registrations consume event capacity.
-- Paid event registration holds capacity for 30 minutes. Booking/payment transactions enforce capacity and resource conflicts atomically.
+- New table reservations cost ₱500 total, independent of guest count, and hold the table for 30 minutes. Full verified online payment or recorded cash confirms an eligible table booking; partial cash does not. Expired unpaid holds release occupancy. Late payment confirms only if the resource is still eligible and available, otherwise it requires reconciliation. Historical table bookings keep their saved totals and confirmation rules. Packages and events have no table fee.
+- Private-package bookings require operational confirmation and occupy an independently reservable room exclusively. Scheduled events may reserve one exclusive resource; guest registrations consume event capacity. Paid event registration holds capacity for 30 minutes. Booking/payment transactions enforce capacity and resource conflicts atomically.
 - Partial cash payments are deposits. Event tickets issue after full payment; free events issue tickets immediately. Completion requires full settlement, so unpaid debt cannot disappear into completed history.
-- Customers may edit/cancel eligible unpaid upcoming bookings. Paid cancellation uses a durable assistance request. Repeated requests preserve the first timestamp; staff delay does not reduce the original request's refund entitlement.
+- Customers may edit/cancel eligible unpaid upcoming bookings. Paid Customer assistance and Staff cancellation requests enter the Admin/Super Admin approval queue with a reason. Requests preserve booking state, occupancy and tickets but do not extend independent unpaid holds. Approval or decline records a separate decision reason; approval applies cancellation/refund policy once using the approved request's submission time. Cancellation does not automatically return money.
 - Refund precedence uses Manila calendar dates: scheduled date 0%; one to three days before the scheduled date 50%; the calendar day after booking 100%; otherwise Admin review. Percentages apply to money paid, with fractional centavos rounded down. Cancellation alone does not return money.
 - Accounting is an operational cash-basis report: confirmed allocated receipts minus confirmed refunds and event expenses. Outstanding refers to eligible active bookings in the selected start-date range. Unallocated receipts/refunds appear separately. This is not a statutory accounting ledger.
 - Referenced catalog records are archived, expenses voided, and financial adjustments retained. Customer data stays protected by RLS even when calling Supabase directly.
@@ -88,7 +90,7 @@ npm.cmd test
 npm.cmd run test:integration
 ```
 
-Unit/API/DOM tests run without PayMongo credentials. API tests open local loopback connections. The HTTP integration suite uses real Supabase and requires disposable, confirmed QA accounts in a **dedicated development project**, described below; without fixtures it explicitly skips. Never use real customers or a production database.
+Unit/API/DOM tests run without provider credentials. API tests open local loopback connections. The HTTP integration suite uses real Supabase and requires disposable, confirmed QA accounts in a **dedicated development project**, described below; without fixtures it explicitly skips. Never use real customers or a production database.
 
 `tests/integration/database.sql` and `tests/integration/review-regressions.sql` are rollback-only SQL invariant suites, run as the trusted database owner on a dedicated development project. They create synthetic identities inside a transaction and roll back all changes.
 
@@ -105,9 +107,9 @@ The real HTTP integration suite reads the main `.env` Supabase settings. Provisi
 
 The suite identifies each fixture's role from its active profile and writes generated record IDs to ignored `.superpowers/qa-records.json`. Remove only those disposable records/accounts through trusted test-project administration afterwards. QA credentials used during implementation are removed before handoff.
 
-Verified behavior includes registered-account login, role denials, catalog CRUD, persistence through a fresh application instance, concurrent last-seat purchases, exclusive-resource conflicts, cash-payment replay, full-payment tickets, duplicate check-in, expense/report calculations, paid assistance requests, reviewed/refund replay and archive/void history.
+Automated HTTP/DOM fixtures and isolated PostgreSQL suites cover role denials, catalog operations, booking/resource conflicts, cash-payment replay, full-payment tickets, duplicate check-in, expense/report calculations, cancellation approvals, refund replay and archive/void history. These checks do not certify live Supabase Auth or concurrent multi-connection behavior. A real Auth integration result requires the disposable fixtures above; a skipped suite is not a pass.
 
-The public home was visually inspected in the in-app browser. Further desktop/mobile browser automation was blocked by a Windows browser-URL verification error; role flows were verified through real HTTP and DOM tests. Original Figma assets and source slot mappings are in [docs/figma-assets.json](docs/figma-assets.json).
+Desktop/mobile browser checks use controlled API fixtures to verify presentation and interactions; they do not establish provider interoperability or live Auth behavior. Original Figma assets and source slot mappings are in [docs/figma-assets.json](docs/figma-assets.json).
 
 ## Development tools
 

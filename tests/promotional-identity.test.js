@@ -7,6 +7,28 @@ import { boostBadge, announcementBanners } from '../public/js/views/promotions.j
 
 const privateBoost={kind:'boost',audience:'customer',placement:'package',target_id:'pkg',title:'Customer private copy',message:'Only customers'};
 const pkg={id:'pkg',published:true,title:'Dining',min_guests:1,max_guests:4,unit_price_centavos:1000};
+for (const failurePath of ['/api/content', '/api/packages']) test(`same-account token refresh completes ${failurePath === '/api/content' ? 'initial render' : 'protected navigation'}`,async()=>{
+ const previous={...state};
+ const dom=new JSDOM('<div id="app"></div><div id="notifications"></div><dialog id="dialog"></dialog>',{url:'https://example.com/#/'});
+ const {window}=dom;const globals=Object.fromEntries(['window','document','location','history','fetch'].map(key=>[key,globalThis[key]]));
+ Object.assign(globalThis,{window,document:window.document,location:window.location,history:window.history});window.scrollTo=()=>{};document.querySelector('dialog').close=()=>{};
+ let authChange, failed=false, refreshed=0;
+ const session=token=>({access_token:token,user:{id:'customer'}});
+ window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:session('old')}}),onAuthStateChange:fn=>{authChange=fn;},refreshSession:async()=>{refreshed++;const next=session('new');authChange('TOKEN_REFRESHED',next);return {data:{session:next}};}}})};
+ globalThis.fetch=async(url)=>{
+  if(url==='/api/config')return Response.json({data:{supabaseUrl:'https://example.invalid',supabasePublishableKey:'fixture'}});
+  if(url==='/api/me')return Response.json({data:{id:'customer',role:'customer',display_name:'Customer'}});
+  if(url===failurePath&&!failed){failed=true;return Response.json({error:{message:'Expired'}},{status:401});}
+  return Response.json({data:url==='/api/content'?contentDefaults:url==='/api/packages'?[pkg]:[]});
+ };
+ const until=async predicate=>{for(let n=0;n<100;n++){if(predicate())return;await new Promise(r=>setTimeout(r,5));}assert.fail('Requested page did not render after successful same-account refresh');};
+ try {
+  await import(`../public/js/app.js?refresh-${failurePath}`);
+  await until(()=>document.querySelector('.public-home'));
+  if(failurePath==='/api/packages'){window.location.hash='/packages';await until(()=>document.querySelector('.app-shell .offer-card'));}
+  assert.equal(refreshed,1);assert.equal(state.session.access_token,'new');
+ } finally {dom.window.close();Object.assign(state,previous);Object.assign(globalThis,globals);}
+});
 test('renderers deny customer-only promotions after identity is cleared',()=>{
  const previous={...state};
  try {

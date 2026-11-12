@@ -1,3 +1,18 @@
+-- Every source transformation is normalized and requires exactly one match.
+-- The helper is session-local and is removed after the migration.
+create function pg_temp.table_payment_replace(definition text, marker text, replacement text)
+returns text language plpgsql as $guard$
+declare matches integer;
+begin
+ definition:=replace(definition,E'\r\n',E'\n');
+ marker:=replace(marker,E'\r\n',E'\n');
+ replacement:=replace(replacement,E'\r\n',E'\n');
+ if length(marker)=0 then raise exception 'Unexpected empty payment migration fragment'; end if;
+ matches:=(length(definition)-length(replace(definition,marker,'')))/length(marker);
+ if matches<>1 then raise exception 'Unexpected payment migration fragment (expected 1, found %): %',matches,marker; end if;
+ return replace(definition,marker,replacement);
+end $guard$;
+
 -- Existing tables keep their totals and confirmation rules. Only the booking
 -- command sets this snapshot for new table reservations.
 alter table public.bookings add column table_fee_required boolean not null default false;
@@ -45,8 +60,7 @@ do $migration$
 declare definition text:=replace(pg_get_functiondef('private.booking_quote(jsonb)'::regprocedure),E'\r\n',E'\n'); marker text;
 begin
  marker:='if total>1000000000 then';
- if position(marker in definition)=0 then raise exception 'Unexpected quote'; end if;
- execute replace(definition,marker,'if k=''table'' then total:=case when saved then b.total_centavos else 50000 end; end if; '||marker);
+ execute pg_temp.table_payment_replace(definition,marker,'if k=''table'' then total:=case when saved then b.total_centavos else 50000 end; end if; '||marker);
 end $migration$;
 
 do $migration$
@@ -74,8 +88,7 @@ begin
  ($o$or pay.method='paymongo' then raise exception 'FORBIDDEN: online refund$o$,
   $n$or pay.method in ('paymongo','xendit') then raise exception 'FORBIDDEN: online refund$n$)
  ) as changes(marker,replacement) loop
- if (length(definition)-length(replace(definition,change.marker,'')))/length(change.marker)<>1 then raise exception 'Unexpected table command fragment: %',change.marker; end if;
- definition:=replace(definition,change.marker,change.replacement);
+ definition:=pg_temp.table_payment_replace(definition,change.marker,change.replacement);
  end loop;
  execute definition;
 end $migration$;
@@ -83,14 +96,14 @@ end $migration$;
 do $migration$
 declare definition text:=pg_get_functiondef('private.availability(jsonb)'::regprocedure);
 begin
- execute replace(definition,'perform pg_advisory_xact_lock(7281941);','perform pg_advisory_xact_lock(7281941); perform private.expire_table_holds();');
+ execute pg_temp.table_payment_replace(definition,'perform pg_advisory_xact_lock(7281941);','perform pg_advisory_xact_lock(7281941); perform private.expire_table_holds();');
 end $migration$;
 
 do $migration$
 declare definition text:=replace(pg_get_functiondef('private.provider_payment(jsonb)'::regprocedure),E'\r\n',E'\n');
 begin
- definition:=replace(definition,$o$values(b.id,pay.amount_centavos,'paymongo','paid'$o$,$n$values(b.id,pay.amount_centavos,pay.method,'paid'$n$);
- definition:=replace(definition,$o$if b.kind='event' and not extra then$o$,$n$if b.table_fee_required and not extra then
+ definition:=pg_temp.table_payment_replace(definition,$o$values(b.id,pay.amount_centavos,'paymongo','paid'$o$,$n$values(b.id,pay.amount_centavos,pay.method,'paid'$n$);
+ definition:=pg_temp.table_payment_replace(definition,$o$if b.kind='event' and not extra then$o$,$n$if b.table_fee_required and not extra then
   extra:=not private.confirm_paid_table(b.id);
  elsif b.kind='event' and not extra then$n$);
  execute definition;
@@ -99,8 +112,8 @@ end $migration$;
 do $migration$
 declare definition text:=pg_get_functiondef('private.provider_refund(jsonb)'::regprocedure);
 begin
- definition:=replace(definition,$o$pay.method<>'paymongo'$o$,$n$pay.method not in ('paymongo','xendit')$n$);
- definition:=replace(definition,$o$values(pay.id,b.id,n,'paymongo',$o$,$n$values(pay.id,b.id,n,pay.method,$n$);
+ definition:=pg_temp.table_payment_replace(definition,$o$pay.method<>'paymongo'$o$,$n$pay.method not in ('paymongo','xendit')$n$);
+ definition:=pg_temp.table_payment_replace(definition,$o$values(pay.id,b.id,n,'paymongo',$o$,$n$values(pay.id,b.id,n,pay.method,$n$);
  execute definition;
 end $migration$;
 
@@ -127,8 +140,10 @@ grant execute on function public.claim_provider_checkout(jsonb) to service_role;
 do $migration$
 declare definition text:=pg_get_functiondef('private.checkout_result(text,jsonb)'::regprocedure);
 begin
- definition:=replace(definition,$o$pay.method<>'paymongo'$o$,$n$pay.method not in ('paymongo','xendit')$n$);
- definition:=replace(definition,$o$coalesce(p_payload->>'checkout_url','') !~ '^https://checkout\.paymongo\.com/'$o$,
+ definition:=pg_temp.table_payment_replace(definition,$o$pay.method<>'paymongo'$o$,$n$pay.method not in ('paymongo','xendit')$n$);
+ definition:=pg_temp.table_payment_replace(definition,$o$coalesce(p_payload->>'checkout_url','') !~ '^https://checkout\.paymongo\.com/'$o$,
  $n$(case when pay.method='paymongo' then coalesce(p_payload->>'checkout_url','') !~ '^https://checkout\.paymongo\.com/' else coalesce(p_payload->>'checkout_url','') !~ '^https://(xen\.to|dev\.xen\.to|checkout\.xendit\.co|checkout-staging\.xendit\.co)/' end)$n$);
  execute definition;
 end $migration$;
+
+drop function pg_temp.table_payment_replace(text,text,text);

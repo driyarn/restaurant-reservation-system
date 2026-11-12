@@ -109,7 +109,13 @@ export function bindAudit() {
       status.textContent = `${data.total} matching activities`;
       download.disabled = false;
     } catch (error) {
-      if (request === version && form.isConnected) notify(error.message, true);
+      if (request === version && form.isConnected) {
+        for (const name of ['q', 'role', 'module']) form.elements.namedItem(name).value = appliedFilters[name] || '';
+        quickSearch.value = search.value;
+        status.textContent = 'Could not load activities. Previous results restored; retry using the filters or page controls.';
+        download.disabled = false;
+        notify(error.message, true);
+      }
     } finally {
       if (request === version) output.removeAttribute('aria-busy');
     }

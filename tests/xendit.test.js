@@ -47,6 +47,12 @@ test('Xendit refund retrieval must prove completed money return for this receipt
   assert.equal(res.status,role==='staff'?403:201);assert.equal(calls.some(c=>c.name==='finalize_provider_refund'),role!=='staff');
  }
 });
+for(const [label,refund] of Object.entries({refund_id:{refund_id:'rfd-wrong'},payment_id:{payment_id:'py-wrong'},amount:{amount:499},currency:{currency:'USD'},status:{status:'PENDING'}})) test(`Xendit refund rejects mismatched ${label} without finalizing`,async()=>{
+ const {app,calls}=harness({role:'admin',stored:{status:'paid',provider_payment_id:paid.payment_id},refund});
+ const res=await request(app).post(`/payments/${paymentId}/refunds`).send({amount_centavos:50000,provider_refund_id:'rfd-1402feb0-8b79-85ae-9d1e-e69394d3949c',reason:'Already returned',idempotency_key:'refund-negative'});
+ assert.equal(res.status,422);assert.equal(calls.some(c=>c.name==='finalize_provider_refund'),false);
+});
+
 test('Xendit adapter uses PHP major units, Basic auth, explicit automatic PAY and official retrieval versions',async()=>{
  const {createXendit}=await import('../src/features/payments/xendit.js');const calls=[];
  const api=createXendit({secretKey:'xnd_development_fixture',baseUrl:'https://example.test',fetchImpl:async(url,opts)=>{calls.push({url,opts});return Response.json(url.endsWith('/sessions')?{...session,status:'ACTIVE',payment_link_url:'https://dev.xen.to/test'}:url.includes('/refunds/')?{refund_id:'rfd-test'}:url.includes('/payments/')?paid:session);}});

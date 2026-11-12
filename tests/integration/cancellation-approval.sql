@@ -2,8 +2,9 @@ begin;
 do $test$
 declare c uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); sa uuid:=gen_random_uuid(); room uuid:=gen_random_uuid();
  b jsonb; bid uuid; req uuid; old_req uuid; result jsonb; stamp timestamptz; bad jsonb; pkg uuid:=gen_random_uuid(); ev uuid:=gen_random_uuid(); paid jsonb;
+ other_customer uuid:=gen_random_uuid(); other_booking uuid; other_request uuid; actor uuid;
 begin
- insert into auth.users(id,email) values(c,c||'@example.invalid'),(s,s||'@example.invalid'),(a,a||'@example.invalid'),(sa,sa||'@example.invalid');
+ insert into auth.users(id,email) values(c,c||'@example.invalid'),(s,s||'@example.invalid'),(a,a||'@example.invalid'),(sa,sa||'@example.invalid'),(other_customer,other_customer||'@example.invalid');
  update public.profiles set role='staff' where id=s;
  update public.profiles set role='admin' where id=a;
  update public.profiles set role='super_admin' where id=sa;
@@ -138,5 +139,32 @@ begin
  perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);
  b:=public.app_command('approve_cancellation',jsonb_build_object('id',bid,'request_id',req,'reason','Event hold review'));
  if not (b->>'hold_expired')::boolean or exists(select 1 from public.tickets where booking_id=bid) or (select status from public.cancellation_requests where id=req)<>'resolved' then raise exception 'Pending event expiry changed ticket inventory'; end if;
+ -- Exercise SELECT under the actual non-owner role: JWT claims alone do not
+ -- activate RLS for the database owner running this fixture.
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',other_customer,'role','authenticated')::text,true);
+ b:=public.app_command('create_booking',jsonb_build_object('kind','table','resource_id',room,'starts_at',now()+interval '25 days','guests',2,'idempotency_key','other-owner-rls'));
+ other_booking:=(b->>'id')::uuid;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',s,'role','authenticated')::text,true);
+ b:=public.app_command('request_cancellation',jsonb_build_object('id',other_booking,'reason','Other customer history'));
+ other_request:=(b->>'cancellation_request_id')::uuid;
+ execute 'set local role authenticated';
+ if current_user<>'authenticated' then raise exception 'RLS test is not authenticated'; end if;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',c,'role','authenticated')::text,true);
+ if not exists(select 1 from public.cancellation_requests where id=req) or exists(select 1 from public.cancellation_requests where id=other_request) then raise exception 'Owner history visibility or exclusion failed'; end if;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',other_customer,'role','authenticated')::text,true);
+ if exists(select 1 from public.cancellation_requests where id=req) or not exists(select 1 from public.cancellation_requests where id=other_request) then raise exception 'Other Customer history visibility or exclusion failed'; end if;
+ foreach actor in array array[s,a,sa] loop
+  perform set_config('request.jwt.claims',jsonb_build_object('sub',actor,'role','authenticated')::text,true);
+  if (select count(*) from public.cancellation_requests where id in (req,other_request))<>2 then raise exception 'Operational history visibility failed for %',actor; end if;
+ end loop;
+ execute 'reset role';
+ execute 'set local role anon';
+ perform set_config('request.jwt.claims','{"role":"anon"}',true);
+ begin
+  perform 1 from public.cancellation_requests;
+  raise exception 'TEST: anonymous history SELECT was allowed';
+ exception when insufficient_privilege then null;
+ end;
+ execute 'reset role';
 end $test$;
 rollback;

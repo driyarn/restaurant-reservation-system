@@ -61,7 +61,17 @@ test('archived event edits submit metadata while preserving historical schedule 
  globalThis.fetch=async(url,options={})=>{if(options.method==='PATCH'){payload=JSON.parse(options.body);return Response.json({data:{id:'old'}});}return Response.json({data:url.includes('/events')?[{id:'old',title:'Past',venue:'Old venue',archived:true,published:false,capacity:10,package_id:'archived',resource_id:'room',starts_at:'2020-01-01T01:07:23Z',ends_at:'2020-01-01T03:07:23Z'}]:url.includes('/packages')?offerings:[{id:'room',label:'Old room',kind:'private_room',archived:true,active:false}]});};
  document.querySelector('#app').innerHTML=await catalogView();bindCatalog();document.querySelector('[data-catalog-tab="events"]').click();const scope=document.querySelector('#catalog-status');scope.value='archived';scope.dispatchEvent(new window.Event('change'));document.querySelector('[data-edit-catalog]').click();
  const form=document.querySelector('dialog form');assert.equal(form.elements.starts_at.disabled,true);assert.equal(form.elements.package_id.disabled,true);assert.equal(form.elements.published.disabled,true);assert.equal(form.elements.package_id.value,'archived');assert.equal(form.elements.resource_id.value,'room');
+ assert.equal(form.elements.admission_price.disabled,true,'historical admission cannot be edited');
+ assert.match(form.textContent,/historical.*admission/i);
  form.elements.title.value='Corrected';form.requestSubmit();await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(payload,{title:'Corrected',venue:'Old venue',capacity:10});
+ }finally{dom.window.close();}
+});
+test('ordinary event admission remains editable',async()=>{
+ const dom=setup();try{
+  globalThis.fetch=async url=>Response.json({data:url.includes('/events')?[{id:'current',title:'Current',archived:false,admission_price_centavos:25000,capacity:10}]:[]});
+  document.querySelector('#app').innerHTML=await catalogView();bindCatalog();document.querySelector('[data-catalog-tab="events"]').click();document.querySelector('[data-edit-catalog]').click();
+  const admission=document.querySelector('dialog form').elements.admission_price;
+  assert.equal(admission.disabled,false);assert.equal(admission.value,'250.00');
  }finally{dom.window.close();}
 });
 test('only Super Admin sees mutation controls, and only for Staff and Admin accounts',async()=>{
