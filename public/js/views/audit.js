@@ -1,0 +1,156 @@
+import { api, date, empty, esc, formValues, notify, roleLabels, stats, superAdmin, table, today } from '../core.js';
+
+const pageSize = 25;
+const modules = {
+  bookings: 'Reservations', payments: 'Payments', refunds: 'Refunds', tickets: 'Ticketing',
+  profiles: 'User Management', events: 'Events', packages: 'Packages', resources: 'Resources', expenses: 'Accounting'
+};
+const headers = ['Log ID', 'User', 'Role', 'Module', 'Description', 'Date & time', 'Status'];
+
+export const auditTitle = () => superAdmin() ? 'General Logs' : 'Audit Logs';
+
+export function auditHeader() {
+  return `<label class="audit-search audit-quick-search">
+    <span class="visually-hidden">Quick search audit logs</span><img alt="" src="/assets/0b331.svg">
+    <input class="form-control" id="audit-quick-search" type="search" maxlength="120" placeholder="Quick search…">
+  </label>`;
+}
+
+function query(filters) {
+  return new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '')).toString();
+}
+
+function load(filters, offset) {
+  return api('/audit?' + query({ ...filters, limit: pageSize, offset }));
+}
+
+function rowsView(rows) {
+  if (!rows.length) return empty('No matching activities', 'Recorded activity that matches your filters appears here.');
+  return table(headers, rows.map(row => {
+    const words = row.action.replaceAll('_', ' ');
+    const action = words.charAt(0).toUpperCase() + words.slice(1);
+    return `<tr>
+      <td class="muted" title="${esc(row.id)}">${esc(row.id.slice(0, 8))}</td>
+      <td class="fw-semibold" title="${esc(row.actor_id)}">${esc(row.actor_name || row.actor_id || '—')}</td>
+      <td><span class="audit-chip audit-role-${esc(row.actor_role)}">${esc(roleLabels[row.actor_role])}</span></td>
+      <td><span class="audit-chip">${esc(modules[row.module] || row.module)}</span></td>
+      <td title="${esc(row.entity_id)}">${esc(action)}</td>
+      <td class="muted">${esc(date(row.created_at))}</td>
+      <td><span class="audit-chip audit-result">${esc(row.result === 'success' ? 'Success' : row.result)}</span></td>
+    </tr>`;
+  }));
+}
+
+function summary({ total, counts }) {
+  return stats([
+    ['Total activities', total],
+    ...(superAdmin() ? [['Admin activities', counts.admin]] : []),
+    ['Staff activities', counts.staff],
+    ['Total number of bookings', counts.bookings]
+  ]);
+}
+
+function results({ rows, total }, offset) {
+  return rowsView(rows) + (total > pageSize ? `<nav class="audit-pagination" aria-label="Audit log pages">
+    <button type="button" class="btn btn-sm btn-outline-primary" data-audit-page="${offset - pageSize}" ${offset === 0 ? 'disabled' : ''}>Previous</button>
+    <span class="small muted">${offset + 1}–${offset + rows.length} of ${total}</span>
+    <button type="button" class="btn btn-sm btn-outline-primary" data-audit-page="${offset + pageSize}" ${offset + rows.length >= total || offset >= 100000 ? 'disabled' : ''}>Next</button>
+  </nav>` : '');
+}
+
+export async function auditView() {
+  const data = await load({}, 0);
+  return `<div class="audit-view">
+    <div id="audit-summary">${summary(data)}</div>
+    <section class="panel" aria-label="${auditTitle()}">
+      <form class="audit-filters" id="audit-filters">
+        <label class="audit-search">
+          <span class="visually-hidden">Search audit logs</span><img alt="" src="/assets/e9dc6.svg">
+          <input type="search" class="form-control" name="q" placeholder="Search" maxlength="120">
+        </label>
+        <div class="audit-options">
+          <select class="form-select" name="role" aria-label="Actor role"><option value="">All roles</option>
+            ${superAdmin() ? '<option value="admin">Admin</option>' : ''}<option value="staff">Staff</option>
+          </select>
+          <select class="form-select" name="module" aria-label="Module"><option value="">All modules</option>
+            ${Object.entries(modules).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}
+          </select>
+          <button type="button" class="btn btn-outline-primary" id="audit-export"><img alt="" src="/assets/080ea.svg"> Export</button>
+        </div>
+      </form>
+      <div class="visually-hidden" id="audit-status" role="status"></div>
+      <div id="audit-results">${results(data, 0)}</div>
+    </section>
+  </div>`;
+}
+
+export function bindAudit() {
+  const form = document.querySelector('#audit-filters');
+  const output = document.querySelector('#audit-results');
+  const statsContainer = document.querySelector('#audit-summary');
+  const status = document.querySelector('#audit-status');
+  const download = document.querySelector('#audit-export');
+  const search = form.elements.namedItem('q');
+  const quickSearch = document.querySelector('#audit-quick-search');
+  let timer, version = 0, appliedFilters = {};
+
+  async function update(offset = 0) {
+    clearTimeout(timer);
+    const request = ++version;
+    const filters = formValues(form);
+    output.setAttribute('aria-busy', 'true');
+    download.disabled = true;
+    try {
+      const data = await load(filters, offset);
+      if (request !== version || !form.isConnected) return;
+      appliedFilters = filters;
+      statsContainer.innerHTML = summary(data);
+      output.innerHTML = results(data, offset);
+      status.textContent = `${data.total} matching activities`;
+      download.disabled = false;
+    } catch (error) {
+      if (request === version && form.isConnected) {
+        for (const name of ['q', 'role', 'module']) form.elements.namedItem(name).value = appliedFilters[name] || '';
+        quickSearch.value = search.value;
+        status.textContent = 'Could not load activities. Previous results restored; retry using the filters or page controls.';
+        download.disabled = false;
+        notify(error.message, true);
+      }
+    } finally {
+      if (request === version) output.removeAttribute('aria-busy');
+    }
+  }
+
+  function scheduleSearch(value) {
+    search.value = quickSearch.value = value;
+    clearTimeout(timer);
+    version++;
+    download.disabled = true;
+    timer = setTimeout(() => { if (form.isConnected) update(); }, 250);
+  }
+  search.oninput = () => scheduleSearch(search.value);
+  quickSearch.oninput = () => scheduleSearch(quickSearch.value);
+  form.onsubmit = event => { event.preventDefault(); update(); };
+  form.querySelectorAll('select').forEach(select => { select.onchange = () => update(); });
+  output.onclick = event => {
+    const button = event.target.closest('[data-audit-page]');
+    if (button && !download.disabled) update(Number(button.dataset.auditPage));
+  };
+  download.onclick = async () => {
+    download.disabled = true;
+    const request = version;
+    try {
+      const file = await api('/audit/export?' + query(appliedFilters), { blob: true });
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `krusty-krab-audit-${today()}.csv`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      notify(error.message, true);
+    } finally {
+      if (request === version) download.disabled = false;
+    }
+  };
+}

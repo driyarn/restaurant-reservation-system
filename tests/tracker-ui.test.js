@@ -18,6 +18,19 @@ function setup(){
 }
 function change(element,value){element.value=value;element.dispatchEvent(new window.Event('change',{bubbles:true}));}
 
+test('Staff cancellation is request-only and pending requests expose decisions only to administrators',async()=>{
+ const dom=setup();try{
+ const booking={id:'booking',kind:'table',status:'confirmed',starts_at:'2099-12-01T10:00:00Z',ends_at:'2099-12-01T12:00:00Z',guests:2,total_centavos:50000,paid_centavos:50000,outstanding_centavos:0,payments:[],tickets:[]};
+ globalThis.fetch=async()=>Response.json({data:booking});state.user.role='staff';
+ await receipt('booking');assert.match(document.querySelector('#cancel-booking').textContent,/Request cancellation/);
+ booking.cancellation_request_id='request';booking.cancellation_requested_at='2026-11-11T10:00:00Z';booking.cancellation_reason='Guest called';
+ booking.cancellation_requests=[{id:'request',status:'pending',request_reason:'Guest called',requested_at:booking.cancellation_requested_at}];
+ await receipt('booking');assert.equal(document.querySelector('#cancel-booking'),null);assert.equal(document.querySelector('[data-approve-cancellation]'),null);assert.match(document.querySelector('dialog').textContent,/Pending cancellation approval/);
+ for(const role of ['admin','super_admin']){state.user.role=role;await receipt('booking');assert.ok(document.querySelector('[data-approve-cancellation]'));assert.ok(document.querySelector('[data-decline-cancellation]'));}
+ state.user.role='customer';await receipt('booking');assert.equal(document.querySelector('[data-approve-cancellation]'),null);
+ }finally{dom.window.close();}
+});
+
 test('required select prompts cannot be reselected, optional empty choices remain usable',()=>{
  const dom=setup();try{document.querySelector('#app').innerHTML=field('resource','Resource',{options:[{value:'',label:'Select a resource'},{value:'r',label:'Room'}]})+field('optional','Optional',{required:false,options:[{value:'',label:'None'}]});
  assert.equal(document.querySelector('#f-resource option').disabled,true);assert.equal(document.querySelector('#f-resource').value,'');assert.equal(document.querySelector('#f-optional option').disabled,false);

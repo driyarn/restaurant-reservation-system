@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z,parse,uuid,text,amount,paging } from '../../middleware/validate.js';
-import { requireRole } from '../../middleware/auth.js';
+import { ADMIN_ROLES,requireRole } from '../../middleware/auth.js';
 import { AppError,unwrap } from '../../lib/errors.js';
 import { readCommand } from '../../lib/commands.js';
 import { buildReport,reportFilters } from './report.js';
@@ -8,7 +8,7 @@ import { csv } from './csv.js';
 import { transactionColumns, transactionsWorkbook } from './workbook.js';
 const expense=z.object({event_id:uuid.nullable().optional(),package_id:uuid.nullable().optional(),category:text(100),description:text(1000),amount_centavos:amount,incurred_on:z.iso.date()}).strict();
 export function accountingRoutes() {
-  const r=Router();r.use(['/accounting','/expenses'],requireRole('admin'));
+  const r=Router();r.use(['/accounting','/expenses'],requireRole(...ADMIN_ROLES));
   async function report(req) {return buildReport(await readCommand(req,'accounting',reportFilters(req.query)));}
   r.get('/accounting',async(req,res)=>res.json({data:await report(req)}));
   r.get('/accounting/export',async(req,res)=>{

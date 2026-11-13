@@ -11,12 +11,27 @@ test('the public About route renders the complete design page',()=>{
     assert.equal(dom.window.document.querySelectorAll('.about-experiences article').length,3);
     assert.ok(dom.window.document.querySelector('.about-story'));
     assert.match(dom.window.document.querySelector('.about-moments').textContent,/WE MAKE EVERY MOMENT SPECIAL/);
+    const footer=dom.window.document.querySelector('main + footer');
+    assert.ok(footer, 'The About page ends with a footer after its main content');
+    assert.match(footer.textContent,/reservation, event registration, and ticketing system/i);
+    assert.match(footer.textContent,/educational and project purposes/i);
+    assert.match(footer.textContent,/restaurant names, event details, prices, and other information are fictional/i);
+    assert.match(footer.textContent,/© 2026 Krusty Krab\. All rights reserved\./);
+    const navigation=footer.querySelector('nav[aria-label="Footer navigation"]');
+    assert.ok(navigation);
+    assert.deepEqual([...navigation.querySelectorAll('a')].map(a=>a.getAttribute('href')), ['#/','#/packages','#/about','#/contact']);
+    const contact=footer.querySelector('address');
+    assert.match(contact.textContent,/Brgy\. Yakal, Tagaytay City, Cavite/);
+    assert.ok(contact.querySelector('a[href="mailto:krustykrab@gmail.com"]'));
+    assert.ok(contact.querySelector('a[href="tel:09670709069"]'));
+    const copyright=footer.querySelector('.about-copyright');
+    assert.equal(copyright.querySelector('img + small')?.previousElementSibling.getAttribute('src'), '/assets/155c5.png');
   }finally{dom.window.close();}
 });
 
 test('About visitors can read the complete experience, story, and closing message', () => {
   const document = new JSDOM(aboutView()).window.document;
-  assert.deepEqual([...document.querySelectorAll('h2, h3')].map(node => node.textContent.trim()), [
+  assert.deepEqual([...document.querySelectorAll('main h2, main h3')].map(node => node.textContent.trim()), [
     'Who we are', 'THE ATMOSPHERE', 'THE FOOD', 'THE BEVERAGE', 'Our Story', 'WE MAKE EVERY MOMENT SPECIAL'
   ]);
   for (const text of [

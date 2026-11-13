@@ -10,14 +10,16 @@ do $$ begin
 end $$;
 -- These synthetic identities never leave this transaction and cannot sign in.
 insert into auth.users(id,email,raw_user_meta_data,is_anonymous) values
- ('10000000-0000-4000-8000-000000000001','db-admin@example.invalid','{"role":"admin"}',false),
+ ('10000000-0000-4000-8000-000000000001','db-super-admin@example.invalid','{"role":"admin"}',false),
  ('10000000-0000-4000-8000-000000000002','db-staff@example.invalid','{}',false),
  ('10000000-0000-4000-8000-000000000003','db-customer@example.invalid','{}',false),
- ('10000000-0000-4000-8000-000000000004','db-customer2@example.invalid','{}',false);
+ ('10000000-0000-4000-8000-000000000004','db-customer2@example.invalid','{}',false),
+ ('10000000-0000-4000-8000-000000000005','db-admin@example.invalid','{}',false);
 do $$ begin
  if (select role from public.profiles where id='10000000-0000-4000-8000-000000000001')<>'customer' then raise exception 'signup metadata escalated role'; end if;
 end $$;
-update public.profiles set role='admin' where id='10000000-0000-4000-8000-000000000001';
+update public.profiles set role='super_admin' where id='10000000-0000-4000-8000-000000000001';
+update public.profiles set role='admin' where id='10000000-0000-4000-8000-000000000005';
 update public.profiles set role='staff' where id='10000000-0000-4000-8000-000000000002';
 insert into public.packages(id,title,unit_price_centavos,max_guests,published) values
  ('20000000-0000-4000-8000-000000000001','SQL test paid',10001,20,true),
@@ -89,7 +91,7 @@ end $$;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
 do $$ declare b uuid; x jsonb; failed boolean:=false; begin
  if (select count(*) from public.profiles where role='admin' and active)=1 then
-  begin perform public.app_command('update_user','{"id":"10000000-0000-4000-8000-000000000001","role":"customer","reason":"test last admin"}'); exception when others then if sqlerrm like 'CONFLICT:%' then failed:=true; else raise; end if; end;
+  begin perform public.app_command('update_user','{"id":"10000000-0000-4000-8000-000000000005","role":"staff","reason":"test last admin"}'); exception when others then if sqlerrm like 'CONFLICT:%' then failed:=true; else raise; end if; end;
   if not failed then raise exception 'last admin demotion allowed'; end if;
  end if;
  x:=public.app_read('accounting',jsonb_build_object('from',(now() at time zone 'Asia/Manila')::date,'to',(now() at time zone 'Asia/Manila')::date,'package_id','20000000-0000-4000-8000-000000000001'));
@@ -99,10 +101,10 @@ reset role;
 -- Make the cash cancellation fall on the next Manila calendar day.
 update public.bookings set created_at=now()-interval '1 day' where idempotency_key='sql-paid-001';
 set local role authenticated;
-select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+select set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000005","role":"authenticated"}',true);
 do $$ declare b uuid; p uuid; x jsonb; begin
  select id into b from public.bookings where idempotency_key='sql-paid-001';
- x:=public.app_command('cancel_booking',jsonb_build_object('id',b,'reason','Confirmed cancellation'));
+ x:=public.app_command('approve_cancellation',jsonb_build_object('id',b,'request_id',(select cancellation_request_id from public.bookings where id=b),'reason','Confirmed cancellation'));
  if x->>'cancelled_reason' is distinct from 'Confirmed cancellation' then raise exception 'completed cancellation reason missing'; end if;
  if x->>'cancellation_reason' is distinct from 'Please review my paid cancellation' then raise exception 'assistance reason overwritten'; end if;
  if (x->>'refund_percent')::int<>100 then raise exception 'next Manila day refund policy wrong'; end if;
@@ -132,6 +134,8 @@ reset role;
 set local role service_role;
 select set_config('request.jwt.claims','{"role":"service_role"}',true);
 do $$ declare p public.payments; failed boolean:=false; begin
+ -- Represent a pre-cutover PayMongo attempt; new attempts now use Xendit.
+ update public.payments set method='paymongo' where idempotency_key='sql-online-attempt';
  select * into p from public.payments where idempotency_key='sql-online-attempt';
  begin perform public.finalize_provider_checkout(jsonb_build_object('payment_id',p.id,'booking_id',p.booking_id,'provider_checkout_id','cs_sql_late','checkout_url','https://phishing.example/')); exception when others then if sqlerrm like 'INVALID:%' then failed:=true; else raise; end if; end;
  if not failed then raise exception 'checkout redirect host accepted'; end if;

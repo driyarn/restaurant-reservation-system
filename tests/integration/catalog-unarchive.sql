@@ -4,7 +4,7 @@ insert into auth.users(id,email,raw_user_meta_data,is_anonymous) values
  ('13000000-0000-4000-8000-000000000001','unarchive-admin@example.invalid','{}',false),
  ('13000000-0000-4000-8000-000000000002','unarchive-staff@example.invalid','{}',false),
  ('13000000-0000-4000-8000-000000000003','unarchive-customer@example.invalid','{}',false);
-update public.profiles set role='admin' where id='13000000-0000-4000-8000-000000000001';
+update public.profiles set role='super_admin' where id='13000000-0000-4000-8000-000000000001';
 update public.profiles set role='staff' where id='13000000-0000-4000-8000-000000000002';
 insert into public.packages(id,title,unit_price_centavos,min_guests,max_guests,published,archived)
  values ('23000000-0000-4000-8000-000000000001','Unarchive package',1000,1,10,false,true);
@@ -23,8 +23,12 @@ do $$ declare x jsonb; begin
  if (x->>'archived')::boolean or (x->>'published')::boolean then raise exception 'event not restored as draft'; end if;
  if (x->>'starts_at')::timestamptz<>'2020-01-01T01:07:23Z'::timestamptz or x->>'resource_id'<>'33000000-0000-4000-8000-000000000001' then raise exception 'historical event changed'; end if;
  if exists(select 1 from public.occupancy where event_id='43000000-0000-4000-8000-000000000001') then raise exception 'unarchive created occupancy'; end if;
+end $$;
+reset role;
+do $$ begin
  if (select count(*) from public.audit_log where actor_id='13000000-0000-4000-8000-000000000001' and action='unarchive_record' and details->>'reason'='Review for reuse')<>3 then raise exception 'unarchive audit missing'; end if;
 end $$;
+set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"13000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
 do $$ declare failed boolean:=false; begin
  begin perform public.app_command('unarchive_record','{"table":"packages","id":"23000000-0000-4000-8000-000000000001","reason":"Unauthorized restore"}'); exception when others then

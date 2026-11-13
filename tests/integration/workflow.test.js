@@ -27,7 +27,9 @@ test('real Supabase HTTP workflow, roles, concurrency and accounting', {skip:fix
     const client=createClient(config.supabaseUrl,config.supabasePublishableKey,{auth:{persistSession:false,autoRefreshToken:false}});
     const {data,error}=await client.auth.signInWithPassword({email:f.email,password:f.password});
     assert.equal(error,null,`QA ${f.email} can authenticate`);
-    tokens[f.email.includes('admin')?'admin':f.email.includes('staff')?'staff':'customer']=data.session.access_token;
+    const identity=await request(app).get('/api/me').set('Authorization',`Bearer ${data.session.access_token}`);
+    assert.equal(identity.status,200,'QA identity has an active profile');
+    tokens[identity.body.data.role]=data.session.access_token;
   }
   async function api(role,method,path,body) {
     let r=request(app)[method](`/api${path}`).set('Authorization',`Bearer ${tokens[role]}`);
@@ -35,7 +37,7 @@ test('real Supabase HTTP workflow, roles, concurrency and accounting', {skip:fix
     return r;
   }
   await t.test('authenticated roles enforce catalog and financial access',async()=>{
-    for(const role of ['customer','staff','admin']) {
+    for(const role of ['customer','staff','admin','super_admin']) {
       const r=await api(role,'get','/me');assert.equal(r.status,200);assert.equal(r.body.data.role,role);
     }
     assert.equal((await api('staff','get','/accounting')).status,403);
@@ -43,12 +45,12 @@ test('real Supabase HTTP workflow, roles, concurrency and accounting', {skip:fix
     assert.equal((await api('customer','patch','/me',{role:'admin'})).status,400);
   });
   await t.test('catalog creates persists and edits actual database rows',async()=>{
-    let r=await api('admin','post','/packages',{title:'QA Integration Package',description:'Disposable integration fixture',inclusions:['Hosted event'],unit_price_centavos:10001,min_guests:1,max_guests:2,duration_minutes:120,published:true});
+    let r=await api('super_admin','post','/packages',{title:'QA Integration Package',description:'Disposable integration fixture',inclusions:['Hosted event'],unit_price_centavos:10001,min_guests:1,max_guests:2,duration_minutes:120,published:true});
     assert.equal(r.status,201,JSON.stringify(r.body));records.package=r.body.data.id;
-    r=await api('admin','patch',`/packages/${records.package}`,{title:'QA Integration Package Updated'});assert.equal(r.status,200,JSON.stringify(r.body));
-    r=await api('admin','post','/resources',{label:'QA Integration Room',kind:'private_room',location:'Test',capacity:2,active:true});assert.equal(r.status,201,JSON.stringify(r.body));records.resource=r.body.data.id;
+    r=await api('super_admin','patch',`/packages/${records.package}`,{title:'QA Integration Package Updated'});assert.equal(r.status,200,JSON.stringify(r.body));
+    r=await api('super_admin','post','/resources',{label:'QA Integration Room',kind:'private_room',location:'Test',capacity:2,active:true});assert.equal(r.status,201,JSON.stringify(r.body));records.resource=r.body.data.id;
     const start=new Date(Math.ceil((Date.now()+40*86400000)/900000)*900000),end=new Date(start.getTime()+2*3600000);
-    r=await api('admin','post','/events',{package_id:records.package,resource_id:records.resource,title:'QA Integration Event',venue:'QA Room',starts_at:start.toISOString(),ends_at:end.toISOString(),capacity:1,published:true});
+    r=await api('super_admin','post','/events',{package_id:records.package,resource_id:records.resource,title:'QA Integration Event',venue:'QA Room',starts_at:start.toISOString(),ends_at:end.toISOString(),capacity:1,published:true});
     assert.equal(r.status,201,JSON.stringify(r.body));records.event=r.body.data.id;records.starts_at=start.toISOString();
     const fresh=createApp({config});
     r=await request(fresh).get('/api/packages');assert.equal(r.status,200);assert.ok(r.body.data.some(p=>p.id===records.package&&p.title==='QA Integration Package Updated'));
@@ -82,7 +84,9 @@ test('real Supabase HTTP workflow, roles, concurrency and accounting', {skip:fix
   });
   await t.test('paid cancellations persist assistance requests and manual refund review',async()=>{
     let r=await api('customer','post',`/bookings/${records.booking}/cancel-request`,{reason:'QA cancellation request'});assert.equal(r.status,200,JSON.stringify(r.body));assert.ok(r.body.data.cancellation_requested_at);
-    r=await api('staff','post',`/bookings/${records.booking}/cancel`,{reason:'QA staff cancellation'});assert.equal(r.status,200,JSON.stringify(r.body));assert.equal(r.body.data.refund_requires_review,true);
+    const requestId=r.body.data.cancellation_request_id;
+    r=await api('staff','post',`/bookings/${records.booking}/cancel`,{reason:'QA staff cancellation'});assert.equal(r.status,403,JSON.stringify(r.body));
+    r=await api('admin','post',`/bookings/${records.booking}/cancellation/${requestId}/approve`,{reason:'QA administrator approval'});assert.equal(r.status,200,JSON.stringify(r.body));assert.equal(r.body.data.refund_requires_review,true);
     const body={amount_centavos:4000,reason:'QA reviewed cash refund',idempotency_key:randomUUID()};
     r=await api('staff','post',`/payments/${records.payment}/refunds`,body);assert.equal(r.status,422,JSON.stringify(r.body));
     r=await api('admin','post',`/payments/${records.payment}/refunds`,body);assert.equal(r.status,201,JSON.stringify(r.body));records.refund=r.body.data.id;
@@ -94,7 +98,7 @@ test('real Supabase HTTP workflow, roles, concurrency and accounting', {skip:fix
     assert.equal((await api('admin','patch',`/expenses/${records.expense}`,{description:'QA edited expense'})).status,200);
     assert.equal((await api('admin','delete',`/expenses/${records.expense}`)).status,200);
     for(const [table,key] of [['events','event'],['resources','resource'],['packages','package']]) {
-      const r=await api('admin','delete',`/${table}/${records[key]}`);assert.equal(r.status,200,JSON.stringify(r.body));
+      const r=await api('super_admin','delete',`/${table}/${records[key]}`);assert.equal(r.status,200,JSON.stringify(r.body));
     }
     const r=await api('customer','get',`/bookings/${records.booking}`);assert.equal(r.status,200);assert.equal(r.body.data.payments.length,1);
   });
@@ -107,12 +111,13 @@ test('real Supabase HTTP workflow, roles, concurrency and accounting', {skip:fix
     const originalFetch=globalThis.fetch;
     globalThis.fetch=(url,options)=>originalFetch(typeof url==='string'&&url.startsWith('/api')?origin+url:url,options);
     try{
-      for(const role of ['customer','staff','admin']){
+      for(const role of ['customer','staff','admin','super_admin']){
         state.session={access_token:tokens[role]};state.user=(await api(role,'get','/me')).body.data;state.config={paymentsEnabled:false};
         await catalog();
         const views=[[dashboardView,bindDashboard],[reservationsView,bindReservations],[ticketsView,bindTickets],[profileView,bindProfile]];
         if(role!=='customer')views.push([posView,bindPOS]);
-        if(role==='admin')views.push([catalogView,bindCatalog],[usersView,bindUsers],[accountingView,bindAccounting]);
+        if(role==='super_admin')views.push([catalogView,bindCatalog]);
+        if(['admin','super_admin'].includes(role))views.push([usersView,bindUsers],[accountingView,bindAccounting]);
         for(const [view,bind] of views){
           document.querySelector('#main').innerHTML=await view();bind();
           assert.ok(document.querySelector('#main').textContent.trim().length>10,`${role} ${view.name} renders usable content`);
