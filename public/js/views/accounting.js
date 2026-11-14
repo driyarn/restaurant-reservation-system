@@ -14,7 +14,7 @@ async function exportAccounting(button) {
   try {
     const params=new URLSearchParams(query());
     params.set('format',format);
-    const blob=await api('/accounting/export?'+params,{blob:true});
+    const blob=await api('/accounting/export?'+params,{blob:true,button});
     const url=URL.createObjectURL(blob);
     const link=document.createElement('a');
     link.href=url;

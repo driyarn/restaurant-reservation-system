@@ -27,3 +27,22 @@ test('failed audit pagination and filter changes restore safe controls and displ
   assert.equal(new URL(requests.at(-1),'https://example.test').searchParams.get('module'),null);
  }finally{dom.window.close();Object.assign(state,previous);Object.assign(globalThis,globals);}
 });
+
+test('audit export and filter overlap keep Download enabled only after both finish',async()=>{
+ const previous={...state},globals=Object.fromEntries(['window','document','FormData','fetch'].map(k=>[k,globalThis[k]]));
+ const dom=new JSDOM('<main id="main"></main><div id="notifications"></div>');
+ Object.assign(globalThis,{window:dom.window,document:dom.window.document,FormData:dom.window.FormData});state.user={role:'super_admin'};state.session=null;
+ const data={rows:[],total:0,counts:{admin:0,staff:0}};
+ globalThis.fetch=async()=>Response.json({data});
+ try{
+  document.querySelector('main').innerHTML=auditHeader()+await auditView();bindAudit();dom.window.HTMLAnchorElement.prototype.click=()=>{};
+  for(const exportFirst of [false,true]){
+   let finishExport,finishFilter;globalThis.fetch=url=>new Promise(resolve=>{if(url.startsWith('/api/audit/export'))finishExport=()=>resolve(new Response('csv'));else finishFilter=()=>resolve(Response.json({data}));});
+   const download=document.querySelector('#audit-export'),form=document.querySelector('form');const task=download.onclick();
+   form.elements.role.value='staff';form.elements.role.onchange();
+   if(exportFirst){finishExport();await task;assert.equal(download.disabled,true,'filter still pending');finishFilter();await new Promise(setImmediate);}
+   else{finishFilter();await new Promise(setImmediate);assert.equal(download.disabled,true,'export still pending');finishExport();await task;}
+   assert.equal(download.disabled,false,'both completed: Download must recover');assert.equal(download.hasAttribute('aria-busy'),false);
+  }
+ }finally{dom.window.close();Object.assign(state,previous);Object.assign(globalThis,globals);}
+});
