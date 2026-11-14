@@ -115,4 +115,14 @@ Desktop/mobile browser checks use controlled API fixtures to verify presentation
 
 Open this folder in Visual Studio Code. Import [the Postman collection](postman/restaurant-events.postman_collection.json), set its base URL and role tokens in a private environment, and use [the API guide](docs/api.md). Never save real tokens/passwords into the tracked collection.
 
-The Express server binds to loopback for local use. Public hosting, HTTPS/proxy setup, GitHub push and deployment have not been performed. Use a Node-compatible host when configuring deployment.
+The Express server binds to loopback for local use. Vercel uses the root `app.js` serverless entrypoint and `npm run build:vercel` to stage pinned vendor assets for the CDN. The application uses Node 22.
+
+## Vercel production deployment
+
+Deploy the reviewed commit to the existing **Restaurant Reservation** team and **restaurant-reservation-system** project. Configure `APP_URL` to the exact assigned HTTPS origin, together with `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and server-only `SUPABASE_SECRET_KEY` in the Production environment. Store the server credential as a Secret. Production fails to start if required settings are missing, and browser configuration rejects a server key. Keep provider payment credentials unset while online checkout is disabled.
+
+Set Supabase Auth's Site URL to that origin and add exact callback URLs for `/?flow=verification`, `/?flow=recovery` (also used for Staff/Admin invitations). Preserve intentional local development callbacks; do not add wildcard Vercel deployment domains. Verify email delivery and Google provider configuration separately if enabled. Leaked-password protection requires a qualifying Supabase plan; do not purchase an upgrade automatically.
+
+`vercel.json` applies CSP, HTTPS/HSTS, anti-framing, MIME-sniffing, referrer and browser-permission headers to CDN responses. API responses are private/no-store; authorization and RLS remain unchanged. Only Vercel enables single-hop proxy trust for client IP handling. The in-process request limiter is a burst safeguard per instance, not a distributed quota. Preview deployments retain Vercel sign-in protection. Production pages use application account authentication for protected data.
+
+Image uploads are limited to 4 MiB to stay below Vercel's request payload ceiling. `.vercelignore` and `.gitignore` exclude credentials and local QA artifacts; never commit pulled environment files. Keep the CSP's Supabase hostname in sync if moving to a different database project.

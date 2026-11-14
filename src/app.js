@@ -20,7 +20,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 export function createApp({config,clients=createClients(config),paymongo,xendit}={}) {
   const app=express();
   app.disable('x-powered-by');
-  app.use(helmet({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'","https://fonts.googleapis.com"],fontSrc:["'self'","https://fonts.gstatic.com"],imgSrc:["'self'","data:","blob:"],connectSrc:["'self'",...(config.supabaseUrl?[config.supabaseUrl,config.supabaseUrl.replace('https:','wss:')]:[])],upgradeInsecureRequests:null}}}));
+  if(config.vercel)app.set('trust proxy',1);
+  app.use(helmet({referrerPolicy:{policy:'no-referrer'},frameguard:{action:'deny'},contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'","https://fonts.googleapis.com"],fontSrc:["'self'","https://fonts.gstatic.com"],imgSrc:["'self'","data:","blob:"],connectSrc:["'self'",...(config.supabaseUrl?[config.supabaseUrl,config.supabaseUrl.replace('https:','wss:')]:[])],frameAncestors:["'none'"],upgradeInsecureRequests:config.production?[]:null}}}));
+  app.use('/api',(req,res,next)=>{res.set('Cache-Control','private, no-store');next();});
   app.use('/api',rateLimit({windowMs:60_000,limit:180,standardHeaders:'draft-8',legacyHeaders:false,message:{error:{code:'RATE_LIMIT',message:'Too many requests. Please wait a minute.'}}}));
   app.use((req,res,next)=>{
     if (!['GET','HEAD','OPTIONS'].includes(req.method) && req.headers.origin && req.headers.origin!==config.appUrl) return next(new AppError(403,'ORIGIN_DENIED','This origin is not allowed.'));

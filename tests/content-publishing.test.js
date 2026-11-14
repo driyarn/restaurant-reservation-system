@@ -91,7 +91,7 @@ test('validates image uploads and keeps uploaded bytes private until publication
   await auth(http.put(route)).set('Content-Type', 'image/png').send(Buffer.from('not a PNG')).expect(415);
   const bytes = png;
   await auth(http.put(route)).set('Content-Type', 'image/png').send(bytes.subarray(0, 24)).expect(415);
-  await auth(http.put(route)).set('Content-Type', 'image/png').send(Buffer.alloc(5 * 1024 * 1024 + 1)).expect(413);
+  await auth(http.put(route)).set('Content-Type', 'image/png').send(Buffer.alloc(4 * 1024 * 1024 + 1)).expect(413);
   const result = await auth(http.put(route)).set('Content-Type', 'image/png').send(bytes).expect(200);
   const draftUrl = result.body.data.draft.images.homeHero;
   const publicUrl = draftUrl.replace('/settings/content/', '/content/');

@@ -248,12 +248,12 @@ export function bindSettings() {
           `<option value="${slot}" ${slot === key ? 'selected' : ''}>${esc(data.group)} · ${esc(data.label)}</option>`).join('')}</select>
         <label for="upload-image" class="form-label">Image file</label>
         <input type="file" id="upload-image" name="image" class="form-control" accept="image/jpeg,image/png,image/webp" required>
-        <p class="form-text mb-3">JPEG, PNG, or WebP up to 5 MB. The image stays in draft until published.</p>
+        <p class="form-text mb-3">JPEG, PNG, or WebP up to 4 MB. The image stays in draft until published.</p>
         ${formFooter('Save draft image')}</form>`);
       dialog.querySelector('form').onsubmit = event => {
         event.preventDefault();
         submit(event.target, async ({ slot, image }) => {
-          if (!image.size || image.size > 5 * 1024 * 1024) throw new Error('Choose an image up to 5 MB.');
+          if (!image.size || image.size > 4 * 1024 * 1024) throw new Error('Choose an image up to 4 MB.');
           await api(`${endpoint}/images/${slot}?revision=${revision()}`, {
             method: 'PUT', body: image, contentType: image.type || 'application/octet-stream'
           });

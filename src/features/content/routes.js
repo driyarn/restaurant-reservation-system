@@ -8,7 +8,7 @@ import { contentDefaults, imageSlots, textSlots } from '../../../public/js/websi
 
 const settings = '/settings/content';
 const bucketName = 'website-content';
-const maxImageBytes = 5 * 1024 * 1024;
+const maxImageBytes = 4 * 1024 * 1024;
 const maxImageDimension = 8192;
 const maxImagePixels = 16 * 1024 * 1024;
 const revision = z.number().int().min(0).max(2147483647);
