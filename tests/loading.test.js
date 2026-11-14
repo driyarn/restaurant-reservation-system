@@ -63,6 +63,54 @@ test('public page navigation retains content without loaders and transitions onl
   assert.equal(document.querySelector('[data-page-transition-pending]'),null);
  }finally{first.resolve(Response.json({data:contentDefaults}));about.resolve(Response.json({data:contentDefaults}));await tick();dom.window.close();}
 });
+
+test('signed-in Home to Packages retains Home then transitions the account package page',async()=>{
+ const dom=setup(undefined,'/'),packages=deferred();let started=false;
+ try{
+  await startPage(url=>{if(url==='/api/packages'){started=true;return packages.promise;}return Response.json({data:url==='/api/content'?contentDefaults:[]});});
+  await until(()=>document.querySelector('.public-home'));const home=document.querySelector('#main');location.hash='/packages';await until(()=>started);
+  assert.equal(document.querySelector('#main'),home);assert.equal(document.querySelector('[data-loading-skeleton],[data-section-loading]'),null);
+  packages.resolve(Response.json({data:[]}));await until(()=>document.querySelector('.app-shell'));
+  assert.ok(document.querySelector('#main').classList.contains('page-enter'));assert.equal(document.querySelector('[data-loading-skeleton]'),null);
+ }finally{packages.resolve(Response.json({data:[]}));await tick();dom.window.close();}
+});
+
+test('sign-in pages and successful login transition without replacing the pending form with skeletons',async()=>{
+ const dom=setup(undefined,'/signin'),content=deferred(),dashboard=deferred();let initial=true,bookingStarted=false;
+ const savedEvent=globalThis.Event;globalThis.Event=window.Event;
+ try{
+  window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange(){},signInWithPassword:async()=>({data:{session:{access_token:'fixture',user:{id:'customer'}}}})}})};
+  globalThis.fetch=async url=>{
+   if(url==='/api/config')return Response.json({data:{supabaseUrl:'https://fixture.invalid',supabasePublishableKey:'fixture'}});
+   if(url==='/api/me')return Response.json({data:{id:'customer',role:'customer',display_name:'Tester',email:'fixture@example.test'}});
+   if(String(url).startsWith('https://fixture.invalid'))return Response.json({external:{google:false}});
+   if(url==='/api/content'&&initial){initial=false;return content.promise;}
+   if(url==='/api/bookings'){bookingStarted=true;return dashboard.promise;}
+   return Response.json({data:url==='/api/content'?contentDefaults:[]});
+  };
+  await import(`../public/js/app.js?auth-loading=${++version}`);await until(()=>!initial);
+  assert.equal(document.querySelector('[data-loading-skeleton],[data-section-loading]'),null);
+  content.resolve(Response.json({data:contentDefaults}));await until(()=>document.querySelector('#auth-form'));
+  assert.ok(document.querySelector('#main').classList.contains('page-enter'));
+  for(const path of ['/signup','/forgot','/verify','/signin']){location.hash=path;await until(()=>document.querySelector('#main h1')?.textContent===({'/signup':'Sign up','/forgot':'Forgot password?','/verify':'Check your email','/signin':'Sign in'})[path]);assert.ok(document.querySelector('#main').classList.contains('page-enter'));}
+  const form=document.querySelector('#auth-form');form.elements.email.value='fixture@example.test';form.elements.password.value='fixture-only-password';form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
+  await until(()=>bookingStarted);assert.ok(document.querySelector('#auth-form'),'Keep sign-in form while dashboard data loads');assert.equal(document.querySelector('[data-loading-skeleton],[data-section-loading]'),null);
+  dashboard.resolve(Response.json({data:[]}));await until(()=>document.querySelector('.app-shell'));
+  assert.equal(location.hash,'#/dashboard');assert.ok(document.querySelector('#main').classList.contains('page-enter'));
+ }finally{content.resolve(Response.json({data:contentDefaults}));dashboard.resolve(Response.json({data:[]}));await tick();dom.window.close();globalThis.Event=savedEvent;}
+});
+
+test('signed-out sign-in transition clears the previous private page while loading',async()=>{
+ const dom=setup(),content=deferred();let started=false;
+ try{
+  await startPage(url=>{if(url==='/api/content'&&location.hash==='#/signin'){started=true;return content.promise;}return Response.json({data:url==='/api/content'?contentDefaults:[]});});
+  await until(()=>document.querySelector('#profile-form'));
+  state.user=null;state.session=null;location.hash='/signin';await until(()=>started);
+  assert.equal(document.querySelector('.app-shell,#profile-form'),null,'Private page must disappear after sign out');
+  assert.equal(document.querySelector('[data-loading-skeleton]'),null);
+  content.resolve(Response.json({data:contentDefaults}));await until(()=>document.querySelector('#auth-form'));assert.ok(document.querySelector('#main').classList.contains('page-enter'));
+ }finally{content.resolve(Response.json({data:contentDefaults}));await tick();dom.window.close();}
+});
 test('section and button pending indicators survive overlapping requests and restore after errors',async()=>{
  const dom=setup('<main id="main"><section>Existing results</section><button id="action">Refresh</button></main><dialog id="dialog"></dialog>');
  const first=deferred(),second=deferred();let calls=0;
