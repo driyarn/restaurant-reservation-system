@@ -43,7 +43,7 @@ for (const role of ['admin', 'staff', 'customer']) {
     const dom = new JSDOM('<dialog id="dialog"></dialog>');
     const originalFetch = globalThis.fetch;
     Object.assign(globalThis, { window: dom.window, document: dom.window.document });
-    document.querySelector('dialog').showModal = () => {};
+    document.querySelector('dialog').showModal = function () { this.open = true; };
     Object.assign(state, { user: { role }, session: null, client: null });
     globalThis.fetch = async () => Response.json({ data: {
       id: 'booking', kind: 'table', status: 'completed', total_centavos: 100,

@@ -1,5 +1,5 @@
 import {promotionsView, bindPromotions} from './promotions.js';
-import { api, closeModal, date, esc, formError, formFooter, modal, notify, state, submit } from '../core.js';
+import { api, buttonBusy, closeModal, date, esc, formError, formFooter, modal, notify, state, submit } from '../core.js';
 import { imageSlots, textGroups } from '../website-content.js';
 
 const endpoint = '/settings/content';
@@ -160,9 +160,10 @@ function showPreview(editor, publish) {
     </form>`, { wide: true });
   const form = dialog.querySelector('form');
   const button = form.querySelector('[type="submit"]');
-  if (button) button.disabled = true;
+  if (button) { button.disabled = true; button.setAttribute('aria-busy','true'); }
   loadPrivateImages(dialog).then(results => {
     if (!button?.isConnected || !dialog.open) return;
+    button.removeAttribute('aria-busy');
     if (results.every(Boolean)) button.disabled = false;
     else formError(form, new Error('A draft image could not be previewed. Reload settings and try again.'));
   });
@@ -193,7 +194,7 @@ export function bindSettings() {
 
   // Use the revision that rendered the editor, including if it becomes stale in another session.
   const revision = () => Number(container.dataset.revision);
-  async function review() {
+  async function review(event) {
     if (busy) return;
     if (form && search.value) {
       search.value = '';
@@ -204,6 +205,7 @@ export function bindSettings() {
     const text = form && Object.fromEntries([...new FormData(form)].filter(([key, value]) =>
       value.trim() !== form.elements.namedItem(key).defaultValue.trim()));
     const controls = [...container.querySelectorAll('button, input, textarea')].filter(input => !input.disabled);
+    const release = buttonBusy(event?.currentTarget?.tagName === 'BUTTON' ? event.currentTarget : event?.submitter);
     controls.forEach(input => { input.disabled = true; });
     try {
       const editor = text && Object.keys(text).length
@@ -232,6 +234,7 @@ export function bindSettings() {
       else notify(error.message, true);
     } finally {
       controls.forEach(input => { input.disabled = false; });
+      release();
       busy = false;
     }
   }

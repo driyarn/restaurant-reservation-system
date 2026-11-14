@@ -63,8 +63,8 @@ export function bindPromotions() {
   form.querySelector('input[name=title]').focus();
  };});
  container.querySelectorAll('[data-archive-promotion]').forEach(button => {button.onclick = async () => {
-  button.disabled = true;
-  try {await api(endpoint+'/'+button.dataset.archivePromotion, {method:'DELETE'}); notify('Content archived.'); refresh();} catch(error) {notify(error.message,true);button.disabled=false;}
+  if(button.disabled)return;
+  try {await api(endpoint+'/'+button.dataset.archivePromotion, {method:'DELETE',button}); notify('Content archived.'); refresh();} catch(error) {notify(error.message,true);}
  };});
  let archived = false; let statusFilter = 'All';
  const filter = () => {

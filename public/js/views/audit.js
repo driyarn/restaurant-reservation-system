@@ -20,8 +20,8 @@ function query(filters) {
   return new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '')).toString();
 }
 
-function load(filters, offset) {
-  return api('/audit?' + query({ ...filters, limit: pageSize, offset }));
+function load(filters, offset, button) {
+  return api('/audit?' + query({ ...filters, limit: pageSize, offset }), {button});
 }
 
 function rowsView(rows) {
@@ -92,32 +92,32 @@ export function bindAudit() {
   const download = document.querySelector('#audit-export');
   const search = form.elements.namedItem('q');
   const quickSearch = document.querySelector('#audit-quick-search');
-  let timer, version = 0, appliedFilters = {};
+  let timer, version = 0, appliedFilters = {}, exporting = false, updating = false;
+  const syncDownload = () => { download.disabled = exporting || updating; };
 
-  async function update(offset = 0) {
+  async function update(offset = 0, button) {
     clearTimeout(timer);
     const request = ++version;
     const filters = formValues(form);
     output.setAttribute('aria-busy', 'true');
-    download.disabled = true;
+    updating = true;
+    syncDownload();
     try {
-      const data = await load(filters, offset);
+      const data = await load(filters, offset, button);
       if (request !== version || !form.isConnected) return;
       appliedFilters = filters;
       statsContainer.innerHTML = summary(data);
       output.innerHTML = results(data, offset);
       status.textContent = `${data.total} matching activities`;
-      download.disabled = false;
     } catch (error) {
       if (request === version && form.isConnected) {
         for (const name of ['q', 'role', 'module']) form.elements.namedItem(name).value = appliedFilters[name] || '';
         quickSearch.value = search.value;
         status.textContent = 'Could not load activities. Previous results restored; retry using the filters or page controls.';
-        download.disabled = false;
         notify(error.message, true);
       }
     } finally {
-      if (request === version) output.removeAttribute('aria-busy');
+      if (request === version) { output.removeAttribute('aria-busy'); updating = false; syncDownload(); }
     }
   }
 
@@ -125,22 +125,24 @@ export function bindAudit() {
     search.value = quickSearch.value = value;
     clearTimeout(timer);
     version++;
-    download.disabled = true;
+    updating = true;
+    syncDownload();
     timer = setTimeout(() => { if (form.isConnected) update(); }, 250);
   }
   search.oninput = () => scheduleSearch(search.value);
   quickSearch.oninput = () => scheduleSearch(quickSearch.value);
-  form.onsubmit = event => { event.preventDefault(); update(); };
+  form.onsubmit = event => { event.preventDefault(); update(0, event.submitter); };
   form.querySelectorAll('select').forEach(select => { select.onchange = () => update(); });
   output.onclick = event => {
     const button = event.target.closest('[data-audit-page]');
-    if (button && !download.disabled) update(Number(button.dataset.auditPage));
+    if (button && !download.disabled) update(Number(button.dataset.auditPage), button);
   };
   download.onclick = async () => {
-    download.disabled = true;
-    const request = version;
+    if (exporting || updating) return;
+    exporting = true;
+    syncDownload();
     try {
-      const file = await api('/audit/export?' + query(appliedFilters), { blob: true });
+      const file = await api('/audit/export?' + query(appliedFilters), { blob: true, button: download });
       const url = URL.createObjectURL(file);
       const link = document.createElement('a');
       link.href = url;
@@ -150,7 +152,8 @@ export function bindAudit() {
     } catch (error) {
       notify(error.message, true);
     } finally {
-      if (request === version) download.disabled = false;
+      exporting = false;
+      syncDownload();
     }
   };
 }

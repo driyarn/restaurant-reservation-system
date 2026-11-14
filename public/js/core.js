@@ -1,4 +1,6 @@
 import { contentDefaults } from './website-content.js';
+import {requestBusy} from './loading.js';
+export {buttonBusy,skeleton} from './loading.js';
 
 export const state = {client:null,session:null,user:null,config:{},packages:[],events:[],resources:[],content:contentDefaults};
 export const esc = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -23,15 +25,17 @@ export function websiteText(key) {
 export const contentText = key => esc(websiteText(key));
 export const contentImage = key => esc(state.content?.images?.[key] ?? contentDefaults.images[key]);
 export const contactTelephone = () => websiteText('telephone').replace(/[^+\d]/g, '');
-export async function api(path,{method='GET',body,blob=false,contentType='application/json'}={},retry=true){
+export async function api(path,{method='GET',body,blob=false,contentType='application/json',button}={},retry=true){
+ const release=requestBusy(path,{button});try{
  const headers={};if(state.session?.access_token)headers.Authorization=`Bearer ${state.session.access_token}`;if(body!==undefined)headers['Content-Type']=contentType;
  const payload=body!==undefined&&contentType==='application/json'?JSON.stringify(body):body;
  const response=await fetch('/api'+path,{method,headers,body:payload});
- if(response.status===401&&retry&&state.client){const {data,error}=await state.client.auth.refreshSession();if(!error&&data.session){state.session=data.session;return api(path,{method,body,blob,contentType},false);}}
- if(response.ok&&blob)return response.blob();let result;try{result=await response.json();}catch{throw new Error('The server returned an unexpected response. Please try again.');}
+ if(response.status===401&&retry&&state.client){const {data,error}=await state.client.auth.refreshSession();if(!error&&data.session){state.session=data.session;return await api(path,{method,body,blob,contentType,button},false);}}
+ if(response.ok&&blob)return await response.blob();let result;try{result=await response.json();}catch{throw new Error('The server returned an unexpected response. Please try again.');}
  if(!response.ok){const e=new Error(result.error?.message||'Unable to complete this request.');e.fields=result.error?.fields;e.code=result.error?.code;throw e;}
  if(method==='GET'&&Array.isArray(result.data)&&result.meta?.total>result.data.length&&!/[?&](offset|limit)=/.test(path)){const rows=[...result.data];for(let offset=result.meta.limit||rows.length;offset<Math.min(result.meta.total,100000);offset+=200){const page=await api(path+(path.includes('?')?'&':'?')+`limit=200&offset=${offset}`);rows.push(...page);if(page.length<200)break;}return rows;}
  return result.data;
+ }finally{release();}
 }
 export async function catalog(){const values=await Promise.all([api('/packages'),api('/events'),api('/resources')]);[state.packages,state.events,state.resources]=values.map(v=>Array.isArray(v)?v:[]);}
 export function badge(s){return `<span class="status status-${esc(s)}">${esc(s||'pending')}</span>`;}
