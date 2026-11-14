@@ -1,0 +1,14 @@
+.git
+.env
+.env.*
+.superpowers
+.agents
+.codex
+node_modules
+tests
+test-results
+playwright-report
+docs
+postman
+supabase
+*.log

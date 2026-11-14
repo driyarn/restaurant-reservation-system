@@ -1,14 +1,21 @@
 export function loadConfig(env = process.env) {
+  const production = env.NODE_ENV === 'production' || env.VERCEL === '1';
   const port = Number(env.PORT || 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be between 1 and 65535');
   const appUrl = env.APP_URL || `http://localhost:${port}`;
   const origin = new URL(appUrl).origin;
+  if (production && (!env.APP_URL || new URL(appUrl).protocol !== 'https:' || appUrl.replace(/\/$/, '') !== origin)) throw new Error('APP_URL must be an explicit HTTPS origin in production');
   const supabaseUrl = env.SUPABASE_URL || '';
+  const supabasePublishableKey = env.SUPABASE_PUBLISHABLE_KEY || '';
+  let legacyRole;
+  try { legacyRole = JSON.parse(Buffer.from(supabasePublishableKey.split('.')[1], 'base64url').toString()).role; } catch {}
+  if (supabasePublishableKey.startsWith('sb_secret_') || legacyRole === 'service_role') throw new Error('SUPABASE_PUBLISHABLE_KEY must not contain a server secret');
+  if (production) for (const key of ['SUPABASE_URL','SUPABASE_PUBLISHABLE_KEY','SUPABASE_SECRET_KEY']) if (!env[key]) throw new Error(`${key} is required in production`);
   if (supabaseUrl && new URL(supabaseUrl).protocol !== 'https:') throw new Error('SUPABASE_URL must use HTTPS');
   if (env.PAYMONGO_SECRET_KEY && !env.PAYMONGO_SECRET_KEY.startsWith('sk_test_')) throw new Error('Only PayMongo test keys are supported');
   return {
-    port, appUrl: origin, supabaseUrl,
-    supabasePublishableKey: env.SUPABASE_PUBLISHABLE_KEY || '',
+    port, appUrl: origin, supabaseUrl, production, vercel: env.VERCEL === '1',
+    supabasePublishableKey,
     supabaseSecretKey: env.SUPABASE_SECRET_KEY || '',
     paymongoSecretKey: env.PAYMONGO_SECRET_KEY || '',
     paymongoWebhookSecret: env.PAYMONGO_WEBHOOK_SECRET || '',
