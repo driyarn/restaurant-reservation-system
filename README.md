@@ -40,7 +40,7 @@ From **User Management → Invite Staff or Admin**, enter the recipient's displa
 
 ## Supabase configuration
 
-Set the Auth site URL to `http://localhost:3000` and allow these redirect URLs for email verification and password recovery:
+The hosted project's Auth Site URL is `https://restaurant-reservation-system-chi-six.vercel.app`. Keep these local callback URLs allowed for development email verification and password recovery:
 
 ```text
 http://localhost:3000/?flow=verification
@@ -118,6 +118,8 @@ Open this folder in Visual Studio Code. Import [the Postman collection](postman/
 The Express server binds to loopback for local use. Vercel uses the root `app.js` serverless entrypoint and `npm run build:vercel` to stage pinned vendor assets for the CDN. The application uses Node 22.
 
 ## Vercel production deployment
+
+Live site: [Restaurant Reservation System](https://restaurant-reservation-system-chi-six.vercel.app). Local and hosted instances currently use the same existing Supabase project.
 
 Deploy the reviewed commit to the existing **Restaurant Reservation** team and **restaurant-reservation-system** project. Configure `APP_URL` to the exact assigned HTTPS origin, together with `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and server-only `SUPABASE_SECRET_KEY` in the Production environment. Store the server credential as a Secret. Production fails to start if required settings are missing, and browser configuration rejects a server key. Keep provider payment credentials unset while online checkout is disabled.
 
