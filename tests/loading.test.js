@@ -41,6 +41,28 @@ test('initial and later route loading show skeletons; a superseded response cann
   assert.ok(document.querySelector('#profile-form'));assert.equal(document.querySelector('[data-loading-skeleton]'),null);
  }finally{initial.resolve(Response.json({data:contentDefaults}));tickets.resolve(Response.json({data:[]}));await tick();dom.window.close();}
 });
+
+test('public page navigation retains content without loaders and transitions only the latest destination',async()=>{
+ const dom=setup(undefined,'/'),first=deferred(),about=deferred();let initial=true,aboutStarted=false;
+ try{
+  await startPage(url=>{
+   if(url==='/api/content'&&initial){initial=false;return first.promise;}
+   if(url==='/api/content'&&location.hash==='#/about'){aboutStarted=true;return about.promise;}
+   return Response.json({data:url==='/api/content'?contentDefaults:[]});
+  });
+  await until(()=>!initial);
+  assert.match(document.querySelector('#main').textContent,/Previous content/,'Keep previous public content during load');
+  assert.equal(document.querySelector('[data-loading-skeleton],[data-section-loading]'),null);
+  first.resolve(Response.json({data:contentDefaults}));await until(()=>document.querySelector('.public-header'));
+  assert.ok(document.querySelector('#main').classList.contains('page-enter'));
+  const home=document.querySelector('#main');location.hash='/about';await until(()=>aboutStarted);
+  assert.equal(document.querySelector('#main'),home);assert.equal(document.querySelector('[data-loading-skeleton],[data-section-loading]'),null);
+  location.hash='/contact';await until(()=>document.querySelector('.contact-page'));
+  about.resolve(Response.json({data:contentDefaults}));await tick();await tick();
+  assert.ok(document.querySelector('.contact-page'));assert.ok(document.querySelector('#main').classList.contains('page-enter'));
+  assert.equal(document.querySelector('[data-page-transition-pending]'),null);
+ }finally{first.resolve(Response.json({data:contentDefaults}));about.resolve(Response.json({data:contentDefaults}));await tick();dom.window.close();}
+});
 test('section and button pending indicators survive overlapping requests and restore after errors',async()=>{
  const dom=setup('<main id="main"><section>Existing results</section><button id="action">Refresh</button></main><dialog id="dialog"></dialog>');
  const first=deferred(),second=deferred();let calls=0;

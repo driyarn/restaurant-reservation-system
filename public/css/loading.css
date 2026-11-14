@@ -1,4 +1,7 @@
 .page-loading{min-height:360px}
+#app>.loading:not([data-account-loading]){visibility:hidden}
+.page-enter{animation:page-enter .24s ease-out backwards}
+@keyframes page-enter{from{opacity:0}to{opacity:1}}
 .loading.page-loading{padding:28px;text-align:left}
 .loading-skeleton{width:100%;max-width:1280px;margin:0 auto;padding:12px 0}
 .skeleton-line,.skeleton-card{background:linear-gradient(100deg,#e0e7e1 20%,#f4f6f2 45%,#e0e7e1 70%);background-size:250% 100%;animation:skeleton-shimmer 1.6s ease-in-out infinite;border-radius:8px}
@@ -18,4 +21,4 @@ button[aria-busy="true"]:not(.btn-close)::before{margin-inline-end:8px;vertical-
 @keyframes loading-spin{to{transform:rotate(360deg)}}
 @media(pointer:coarse){html.pull-refresh-enabled{overscroll-behavior-y:contain}}
 @media(max-width:800px){html.pull-refresh-enabled{overscroll-behavior-y:contain}.loading.page-loading{padding:20px}.skeleton-heading{width:65%}.skeleton-subtitle{width:85%}.skeleton-cards{grid-template-columns:1fr;gap:12px}.skeleton-card{min-height:90px}.skeleton-card:last-child{display:none}.skeleton-table{padding:16px}}
-@media(prefers-reduced-motion:reduce){.skeleton-line,.skeleton-card,.loading-spinner,button[aria-busy="true"]::before,.pull-refresh-busy::before{animation:none}}
+@media(prefers-reduced-motion:reduce){.page-enter,.skeleton-line,.skeleton-card,.loading-spinner,button[aria-busy="true"]::before,.pull-refresh-busy::before{animation:none}}

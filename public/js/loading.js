@@ -16,7 +16,7 @@ export function requestBusy(path,{button}={}){
  const releaseButton=buttonBusy(button);
  if(typeof document==='undefined')return releaseButton;
  const target=(path.startsWith('/bookings/quote')?document.querySelector('#booking-quote'):path.startsWith('/availability')?document.querySelector('#availability-result'):/^\/tickets\/[^/]+\/qr/.test(path)?document.querySelector('#ticket-qr'):null)||document.querySelector('#dialog[open] .dialog-body')||document.querySelector('#main');
- if(!target||target.querySelector('[data-loading-skeleton]'))return releaseButton;
+ if(!target||target.hasAttribute('data-page-transition-pending')||target.querySelector('[data-loading-skeleton]'))return releaseButton;
  let pending=regions.get(target);
  if(!pending){
   const indicator=document.createElement('div');indicator.className='section-loading';indicator.dataset.sectionLoading='';indicator.setAttribute('role','status');
