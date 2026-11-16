@@ -46,3 +46,26 @@ test('audit export and filter overlap keep Download enabled only after both fini
   }
  }finally{dom.window.close();Object.assign(state,previous);Object.assign(globalThis,globals);}
 });
+
+test('General Logs includes the Super Admin filter, role label and activity count only for Super Admin',async()=>{
+ const previous={...state},globals=Object.fromEntries(['window','document','FormData','fetch'].map(k=>[k,globalThis[k]]));
+ const dom=new JSDOM('<main></main><div id="notifications"></div>');
+ Object.assign(globalThis,{window:dom.window,document:dom.window.document,FormData:dom.window.FormData});state.session=null;
+ const requests=[];
+ globalThis.fetch=async url=>{requests.push(url);return Response.json({data:{rows:[{id:'super-log',actor_id:'super-user',actor_name:'Super Operator',actor_role:'super_admin',module:'bookings',action:'confirm',created_at:'2026-01-01',result:'success'}],total:1,counts:{super_admin:1,admin:0,staff:0,bookings:1}}});};
+ try{
+  state.user={role:'super_admin'};
+  document.querySelector('main').innerHTML=auditHeader()+await auditView();bindAudit();
+  assert.equal(document.querySelector('[name="role"] option[value="super_admin"]').textContent,'Super Admin');
+  assert.match(document.querySelector('#audit-results').textContent,/Super Operator\s+Super Admin/);
+  const card=[...document.querySelectorAll('.stat-card')].find(card=>card.textContent.includes('Super Admin activities'));
+  assert.equal(card.querySelector('strong').textContent,'1');
+  const role=document.querySelector('[name="role"]');role.value='super_admin';role.onchange();await new Promise(setImmediate);
+  assert.equal(new URL(requests.at(-1),'https://example.test').searchParams.get('role'),'super_admin');
+  state.user={role:'admin'};
+  document.querySelector('main').innerHTML=auditHeader()+await auditView();
+  assert.equal(document.querySelector('[name="role"] option[value="super_admin"]'),null);
+  assert.equal(document.querySelector('[name="role"] option[value="admin"]'),null);
+  assert.doesNotMatch(document.querySelector('#audit-summary').textContent,/Super Admin activities/);
+ }finally{dom.window.close();Object.assign(state,previous);Object.assign(globalThis,globals);}
+});
