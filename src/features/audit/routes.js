@@ -6,7 +6,7 @@ import { readCommand } from '../../lib/commands.js';
 import { csv } from '../accounting/csv.js';
 
 const filters = z.object({
-  role: z.enum(['staff', 'admin']).optional(),
+  role: z.enum(['staff', 'admin', 'super_admin']).optional(),
   module: z.string().trim().regex(/^[a-z_]{1,30}$/).optional(),
   q: z.string().trim().max(120).optional()
 });

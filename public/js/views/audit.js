@@ -44,7 +44,7 @@ function rowsView(rows) {
 function summary({ total, counts }) {
   return stats([
     ['Total activities', total],
-    ...(superAdmin() ? [['Admin activities', counts.admin]] : []),
+    ...(superAdmin() ? [['Super Admin activities', counts.super_admin ?? 0], ['Admin activities', counts.admin]] : []),
     ['Staff activities', counts.staff],
     ['Total number of bookings', counts.bookings]
   ]);
@@ -70,7 +70,7 @@ export async function auditView() {
         </label>
         <div class="audit-options">
           <select class="form-select" name="role" aria-label="Actor role"><option value="">All roles</option>
-            ${superAdmin() ? '<option value="admin">Admin</option>' : ''}<option value="staff">Staff</option>
+            ${superAdmin() ? '<option value="super_admin">Super Admin</option><option value="admin">Admin</option>' : ''}<option value="staff">Staff</option>
           </select>
           <select class="form-select" name="module" aria-label="Module"><option value="">All modules</option>
             ${Object.entries(modules).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}

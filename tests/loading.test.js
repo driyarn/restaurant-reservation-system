@@ -15,8 +15,8 @@ function setup(html='<div id="app"><main id="main">Previous content</main></div>
 }
 async function until(check){for(let i=0;i<100;i++){if(check())return;await new Promise(r=>setTimeout(r,5));}assert.ok(check(),'Expected UI state appeared');}
 let version=0;
-async function startPage(fetcher){
- window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:{access_token:'fixture',user:{id:'customer'}}}}),onAuthStateChange(){}}})};
+async function startPage(fetcher,{session={access_token:'fixture',user:{id:'customer'}}}={}){
+ window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session}}),onAuthStateChange(){}}})};
  globalThis.fetch=async(url,options)=>{
   if(url==='/api/config')return Response.json({data:{supabaseUrl:'https://fixture.invalid',supabasePublishableKey:'fixture'}});
   if(url==='/api/me')return Response.json({data:{id:'customer',display_name:'Loading Tester',role:'customer',email:'fixture@example.test'}});
@@ -73,6 +73,37 @@ test('signed-in Home to Packages retains Home then transitions the account packa
   packages.resolve(Response.json({data:[]}));await until(()=>document.querySelector('.app-shell'));
   assert.ok(document.querySelector('#main').classList.contains('page-enter'));assert.equal(document.querySelector('[data-loading-skeleton]'),null);
  }finally{packages.resolve(Response.json({data:[]}));await tick();dom.window.close();}
+});
+
+test('signed-in Home to My account retains Home and transitions to the dashboard',async()=>{
+ const dom=setup(undefined,'/'),bookings=deferred();let started=false;
+ try{
+  await startPage(url=>{if(url==='/api/bookings'){started=true;return bookings.promise;}return Response.json({data:url==='/api/content'?contentDefaults:[]});});
+  await until(()=>document.querySelector('.public-home'));const home=document.querySelector('#main');document.querySelector('.public-nav a[href="#/dashboard"]').click();await until(()=>started);
+  assert.equal(document.querySelector('#main'),home);assert.equal(document.querySelector('[data-loading-skeleton],[data-section-loading]'),null);
+  bookings.resolve(Response.json({data:[]}));await until(()=>document.querySelector('.app-shell'));
+  assert.ok(document.querySelector('#main').classList.contains('page-enter'));
+ }finally{bookings.resolve(Response.json({data:[]}));await tick();dom.window.close();}
+});
+
+for(const result of ['success','cancelled'])for(const signedIn of [true,false])test(`payment return ${result} routes ${signedIn?'signed-in customer to dashboard':'signed-out visitor to sign in'} without recording payment`,async()=>{
+ const dom=setup(undefined,'/'),writes=[];history.replaceState(null,'','/?payment='+result);
+ try{
+  await startPage((url,options)=>{if((options.method||'GET')!=='GET')writes.push(url);return Response.json({data:url==='/api/content'?contentDefaults:[]});},{session:signedIn?{access_token:'fixture',user:{id:'customer'}}:null});
+  await until(()=>signedIn?document.querySelector('.app-shell'):document.querySelector('#auth-form'));
+  assert.equal(location.hash,signedIn?'#/dashboard':'#/signin');assert.deepEqual(writes,[]);
+ }finally{await tick();dom.window.close();}
+});
+
+test('payment-return routing cannot override password recovery or unrelated explicit routes',async()=>{
+ for(const destination of ['/?payment=success&flow=recovery','/?payment=success#/profile','/?payment=unrecognized']){
+  const dom=setup(undefined,'/');history.replaceState(null,'',destination);
+  try{
+   await startPage(url=>Response.json({data:url==='/api/content'?contentDefaults:[]}));
+   await until(()=>destination.includes('flow=recovery')?document.querySelector('#main h1')?.textContent==='Reset your password':destination.includes('/profile')?document.querySelector('#profile-form'):document.querySelector('.public-home'));
+   assert.notEqual(location.hash,'#/dashboard');
+  }finally{await tick();dom.window.close();}
+ }
 });
 
 test('sign-in pages and successful login transition without replacing the pending form with skeletons',async()=>{
