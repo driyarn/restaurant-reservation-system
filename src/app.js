@@ -40,7 +40,7 @@ export function createApp({config,clients=createClients(config),paymongo,xendit}
     if(!/^\/(me|packages|events|resources|availability|bookings|dashboard|customers|users|tickets|payments|accounting|expenses|audit|settings)(\/|$)/.test(req.path))return next();
     return authMiddleware(clients)(req,res,next);
   });
-  app.use('/api',catalogRoutes(clients),authRoutes(),bookingRoutes(),userRoutes({clients,config}),ticketRoutes(),accountingRoutes(),auditRoutes(),contentRoutes(clients),paymentRoutes({config,clients,paymongo,xendit}));
+  app.use('/api',catalogRoutes(clients),authRoutes({clients}),bookingRoutes(),userRoutes({clients,config}),ticketRoutes(),accountingRoutes(),auditRoutes(),contentRoutes(clients),paymentRoutes({config,clients,paymongo,xendit}));
   app.use('/vendor/bootstrap',express.static(path.join(root,'node_modules/bootstrap/dist/css')));
   app.get('/vendor/bootstrap/bootstrap.bundle.min.js',(req,res)=>res.sendFile(path.join(root,'node_modules/bootstrap/dist/js/bootstrap.bundle.min.js')));
   app.get('/vendor/supabase.js',(req,res)=>res.sendFile(path.join(root,'node_modules/@supabase/supabase-js/dist/umd/supabase.js')));
