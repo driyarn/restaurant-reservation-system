@@ -62,4 +62,3 @@ end;
 $$;
 revoke all on function private.read_audit(jsonb) from public, anon, authenticated;
 grant execute on function private.read_audit(jsonb) to authenticated;
-
