@@ -15,11 +15,11 @@ function setup(html='<div id="app"><main id="main">Previous content</main></div>
 }
 async function until(check){for(let i=0;i<100;i++){if(check())return;await new Promise(r=>setTimeout(r,5));}assert.ok(check(),'Expected UI state appeared');}
 let version=0;
-async function startPage(fetcher,{session={access_token:'fixture',user:{id:'customer'}}}={}){
+async function startPage(fetcher,{session={access_token:'fixture',user:{id:'customer'}},role='customer'}={}){
  window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session}}),onAuthStateChange(){}}})};
  globalThis.fetch=async(url,options)=>{
   if(url==='/api/config')return Response.json({data:{supabaseUrl:'https://fixture.invalid',supabasePublishableKey:'fixture'}});
-  if(url==='/api/me')return Response.json({data:{id:'customer',display_name:'Loading Tester',role:'customer',email:'fixture@example.test'}});
+  if(url==='/api/me')return Response.json({data:{id:'customer',display_name:'Loading Tester',role,email:'fixture@example.test'}});
   return fetcher(url,options);
  };
  await import(`../public/js/app.js?loading=${++version}`);
@@ -84,6 +84,32 @@ test('signed-in Home to My account retains Home and transitions to the dashboard
   bookings.resolve(Response.json({data:[]}));await until(()=>document.querySelector('.app-shell'));
   assert.ok(document.querySelector('#main').classList.contains('page-enter'));
  }finally{bookings.resolve(Response.json({data:[]}));await tick();dom.window.close();}
+});
+
+for(const role of ['staff','admin','super_admin'])test(`${role} Home to My account retains Home through dashboard counts loading`,async()=>{
+ const dom=setup(undefined,'/'),bookings=deferred(),counts=deferred();let bookingsStarted=false,countsStarted=false;
+ state.bookingKind=role==='admin'?'event':'';
+ try{
+  await startPage(url=>{
+   if(url.startsWith('/api/bookings')){bookingsStarted=true;return bookings.promise;}
+   if(url.startsWith('/api/dashboard')){countsStarted=true;return counts.promise;}
+   return Response.json({data:url==='/api/content'?contentDefaults:[]});
+  },{role});
+  await until(()=>document.querySelector('.public-home'));const home=document.querySelector('#main');
+  document.querySelector('.public-nav a[href="#/dashboard"]').click();await until(()=>bookingsStarted);
+  assert.equal(document.querySelector('#main'),home);
+  assert.equal(document.querySelector('[data-loading-skeleton],[data-section-loading]'),null);
+  bookings.resolve(Response.json({data:[]}));await until(()=>countsStarted);
+  assert.equal(document.querySelector('#main'),home,'Keep Home until operational dashboard counts are ready');
+  assert.equal(document.querySelector('.app-shell'),null);
+  assert.equal(document.querySelector('[data-loading-skeleton],[data-section-loading]'),null);
+  counts.resolve(Response.json({data:{bookings:7,upcoming:4,tickets:3,pending_cancellations:1}}));
+  await until(()=>document.querySelector('.app-shell'));
+  assert.equal(document.querySelector('.topbar h1').textContent,'Dashboard');
+  assert.equal(document.querySelector('.stat-card strong').textContent,'7');
+  assert.ok(document.querySelector('#main').classList.contains('page-enter'));
+  assert.equal(document.querySelector('[data-page-transition-pending]'),null);
+ }finally{bookings.resolve(Response.json({data:[]}));counts.resolve(Response.json({data:{}}));await tick();dom.window.close();delete state.bookingKind;}
 });
 
 for(const result of ['success','cancelled'])for(const signedIn of [true,false])test(`payment return ${result} routes ${signedIn?'signed-in customer to dashboard':'signed-out visitor to sign in'} without recording payment`,async()=>{
