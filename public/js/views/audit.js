@@ -1,4 +1,4 @@
-import { api, date, empty, esc, formValues, notify, roleLabels, stats, superAdmin, table, today } from '../core.js';
+import { api, date, empty, esc, formValues, notify, roleLabels, superAdmin, table, today } from '../core.js';
 
 const pageSize = 25;
 const modules = {
@@ -42,13 +42,29 @@ function rowsView(rows) {
   }));
 }
 
-function summary({ total, counts }) {
-  return stats([
-    ['Total activities', total],
-    ...(superAdmin() ? [['Super Admin activities', counts.super_admin ?? 0], ['Admin activities', counts.admin]] : []),
-    ['Staff activities', counts.staff],
-    ['Total number of bookings', counts.bookings]
-  ]);
+function summary({ total, counts = {} }) {
+  const count = value => Number.isFinite(Number(value)) && Number(value) >= 0 ? Math.floor(Number(value)) : 0;
+  const activities = count(total);
+  const roles = (superAdmin() ? ['super_admin', 'admin', 'staff'] : ['staff']).map(role => {
+    const value = count(counts[role]);
+    const share = activities ? Math.min(100, value / activities * 100) : 0;
+    return { role, value, share, percent: Number(share.toFixed(1)) };
+  });
+  return `<div class="audit-summary">
+    <section class="audit-summary-card" aria-label="Activity summary">
+      <h2>Total activities</h2>
+      <strong class="audit-summary-total audit-activity-total">${activities}</strong>
+      <div class="audit-summary-bar" aria-hidden="true">${roles.map(({ role, share }) =>
+        `<span class="audit-summary-segment audit-summary-${role}" style="width:${share}%"></span>`).join('')}</div>
+      <ul class="audit-summary-legend" aria-label="Activities by role">${roles.map(({ role, value, percent }) =>
+        `<li data-audit-role="${role}"><span class="audit-summary-label"><span class="audit-summary-dot audit-summary-${role}" aria-hidden="true"></span>${esc(roleLabels[role])}</span> <strong>${value}</strong> <span class="audit-summary-percent">${percent}%</span></li>`).join('')}</ul>
+    </section>
+    <section class="audit-summary-card audit-summary-bookings" aria-label="Booking summary">
+      <h2>Total bookings</h2>
+      <strong class="audit-summary-total audit-bookings-total">${count(counts.bookings)}</strong>
+      <a href="#/reservations">View bookings <span aria-hidden="true">→</span></a>
+    </section>
+  </div>`;
 }
 
 function results({ rows, total }, offset) {

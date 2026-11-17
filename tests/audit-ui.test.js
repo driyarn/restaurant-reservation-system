@@ -58,8 +58,8 @@ test('General Logs includes the Super Admin filter, role label and activity coun
   document.querySelector('main').innerHTML=auditHeader()+await auditView();bindAudit();
   assert.equal(document.querySelector('[name="role"] option[value="super_admin"]').textContent,'Super Admin');
   assert.match(document.querySelector('#audit-results').textContent,/Super Operator\s+Super Admin/);
-  const card=[...document.querySelectorAll('.stat-card')].find(card=>card.textContent.includes('Super Admin activities'));
-  assert.equal(card.querySelector('strong').textContent,'1');
+  const roleSummary=document.querySelector('[data-audit-role="super_admin"]');
+  assert.match(roleSummary.textContent,/Super Admin\s+1\s+100%/);
   const role=document.querySelector('[name="role"]');role.value='super_admin';role.onchange();await new Promise(setImmediate);
   assert.equal(new URL(requests.at(-1),'https://example.test').searchParams.get('role'),'super_admin');
   state.user={role:'admin'};
@@ -67,6 +67,44 @@ test('General Logs includes the Super Admin filter, role label and activity coun
   assert.equal(document.querySelector('[name="role"] option[value="super_admin"]'),null);
   assert.equal(document.querySelector('[name="role"] option[value="admin"]'),null);
   assert.doesNotMatch(document.querySelector('#audit-summary').textContent,/Super Admin activities/);
+ }finally{dom.window.close();Object.assign(state,previous);Object.assign(globalThis,globals);}
+});
+
+test('audit summary combines activities into two cards with role shares, bookings link and refreshed filter totals',async()=>{
+ const previous={...state},globals=Object.fromEntries(['window','document','FormData','fetch'].map(k=>[k,globalThis[k]]));
+ const dom=new JSDOM('<main></main><div id="notifications"></div>');
+ Object.assign(globalThis,{window:dom.window,document:dom.window.document,FormData:dom.window.FormData});state.user={role:'super_admin'};state.session=null;
+ let data={rows:[],total:8,counts:{super_admin:2,admin:1,staff:5,bookings:3}};
+ globalThis.fetch=async()=>Response.json({data});
+ try{
+  document.querySelector('main').innerHTML=auditHeader()+await auditView();bindAudit();
+  const summary=document.querySelector('#audit-summary');
+  assert.equal(summary.querySelectorAll('.audit-summary-card').length,2,'activities and bookings each occupy a single card');
+  assert.equal(summary.querySelector('.audit-activity-total').textContent,'8');
+  assert.deepEqual([...summary.querySelectorAll('[data-audit-role]')].map(item=>item.textContent.replace(/\s+/g,' ').trim()),['Super Admin 2 25%','Admin 1 12.5%','Staff 5 62.5%']);
+  assert.deepEqual([...summary.querySelectorAll('.audit-summary-segment')].map(item=>item.style.width),['25%','12.5%','62.5%']);
+  assert.equal(summary.querySelector('.audit-bookings-total').textContent,'3');
+  assert.equal(summary.querySelector('a').getAttribute('href'),'#/reservations');
+  assert.match(summary.querySelector('a').textContent,/View bookings/);
+  data={rows:[],total:3,counts:{super_admin:0,admin:0,staff:3,bookings:1}};
+  const role=document.querySelector('[name="role"]');role.value='staff';role.onchange();await new Promise(setImmediate);
+  assert.equal(summary.querySelector('.audit-activity-total').textContent,'3');
+  assert.equal(summary.querySelector('.audit-bookings-total').textContent,'1');
+  assert.match(summary.querySelector('[data-audit-role="staff"]').textContent,/Staff\s+3\s+100%/);
+  data={rows:[],total:0,counts:{super_admin:0,admin:0,staff:0,bookings:0}};
+  role.value='';role.onchange();await new Promise(setImmediate);
+  assert.doesNotMatch(summary.innerHTML,/NaN|Infinity/);
+  assert.deepEqual([...summary.querySelectorAll('.audit-summary-segment')].map(item=>item.style.width),['0%','0%','0%']);
+  assert.deepEqual([...summary.querySelectorAll('.audit-summary-percent')].map(item=>item.textContent),['0%','0%','0%']);
+  state.user={role:'admin'};data={rows:[],total:5,counts:{staff:5,bookings:2}};
+  document.querySelector('main').innerHTML=auditHeader()+await auditView();
+  assert.deepEqual([...document.querySelectorAll('[data-audit-role]')].map(item=>item.textContent.replace(/\s+/g,' ').trim()),['Staff 5 100%']);
+  assert.equal(document.querySelectorAll('.audit-summary-card').length,2);
+  assert.equal(document.querySelector('.audit-activity-total').textContent,'5');
+  data={rows:[],total:'<img src=x onerror=alert(1)>',counts:{staff:'<svg onload=alert(1)>',bookings:'Infinity'}};
+  document.querySelector('main').innerHTML=auditHeader()+await auditView();
+  assert.equal(document.querySelector('#audit-summary img, #audit-summary svg'),null);
+  assert.doesNotMatch(document.querySelector('#audit-summary').innerHTML,/NaN|Infinity|onerror|onload/);
  }finally{dom.window.close();Object.assign(state,previous);Object.assign(globalThis,globals);}
 });
 
