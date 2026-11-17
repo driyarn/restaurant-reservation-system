@@ -59,6 +59,40 @@ begin
 end;
 $$;
 
+-- Use the actual publish audit, rather than a manually inserted log, to verify
+-- the module exposed by General Logs and its export reader.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"81000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
+select set_config('request.jwt.claim.sub', '81000000-0000-4000-8000-000000000001', true);
+do $$
+declare
+  activity jsonb := public.app_read('audit', '{"module":"website_content","role":"super_admin"}');
+  exported jsonb := public.app_read('audit', '{"module":"website_content","role":"super_admin","export":true}');
+begin
+  if activity->>'total' <> '1' or activity->'rows' <> exported->'rows'
+    or activity#>>'{rows,0,module}' <> 'website_content'
+    or activity#>>'{rows,0,action}' <> 'publish'
+    or activity#>>'{rows,0,actor_id}' <> '81000000-0000-4000-8000-000000000001'
+    or activity#>>'{rows,0,actor_role}' <> 'super_admin'
+    or activity#>>'{counts,super_admin}' <> '1' then
+    raise exception 'Website publish is missing from the filtered General Logs list/export';
+  end if;
+end;
+$$;
+reset role;
+update public.profiles set role = 'admin' where id = '81000000-0000-4000-8000-000000000001';
+set local role authenticated;
+do $$
+begin
+  if public.app_read('audit', '{"module":"website_content"}')->>'total' <> '0'
+    or public.app_read('audit', '{"module":"website_content","role":"super_admin","export":true}')->>'total' <> '0' then
+    raise exception 'Website Content filter expanded Admin scope beyond Staff';
+  end if;
+end;
+$$;
+reset role;
+update public.profiles set role = 'super_admin' where id = '81000000-0000-4000-8000-000000000001';
+
 update public.profiles set active = false where id = '81000000-0000-4000-8000-000000000001';
 set local role service_role;
 do $$
