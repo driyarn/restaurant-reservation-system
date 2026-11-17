@@ -94,7 +94,9 @@ export function contentRoutes(clients) {
     next();
   }, async (req, res) => {
     if (!db) return res.json({ data: [] });
-    const result = await db.rpc('read_promotional_content', { p_customer: req.actor?.role === 'customer' });
+    // The existing customer audience now includes signed-out guests. A supplied
+    // session must still pass authentication above; operational roles stay excluded.
+    const result = await db.rpc('read_promotional_content', { p_customer: !req.actor || req.actor.role === 'customer' });
     if (['42883', 'PGRST202'].includes(result.error?.code)) return res.json({ data: [] });
     res.json({ data: unwrap(result) });
   });

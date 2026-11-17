@@ -29,11 +29,11 @@ for (const failurePath of ['/api/content', '/api/packages']) test(`same-account 
   assert.equal(refreshed,1);assert.equal(state.session.access_token,'new');
  } finally {dom.window.close();Object.assign(state,previous);Object.assign(globalThis,globals);}
 });
-test('renderers deny customer-only promotions after identity is cleared',()=>{
+test('guest renderers include the customer-and-guest audience after identity is cleared',()=>{
  const previous={...state};
  try {
   state.promotions=[privateBoost,{kind:'announcement',audience:'customer',title:'Private announcement'}];state.user=null;state.session=null;
-  assert.equal(boostBadge(pkg,false),'');assert.equal(announcementBanners(),'');
+  assert.match(boostBadge(pkg,false),/Customer private copy/);assert.match(announcementBanners(),/Private announcement/);
  } finally {Object.assign(state,previous);}
 });
 

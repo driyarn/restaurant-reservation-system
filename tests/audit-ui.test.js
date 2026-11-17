@@ -93,3 +93,32 @@ test('Website Content activity can be selected, paged and exported from General 
   assert.equal(requests.at(-1),'/api/audit/export?module=website_content');
  }finally{dom.window.close();Object.assign(state,previous);Object.assign(globalThis,globals);}
 });
+
+test('Promotional Content activity can be selected, paged and exported without changing role options',async()=>{
+ const previous={...state},globals=Object.fromEntries(['window','document','FormData','fetch'].map(k=>[k,globalThis[k]]));
+ const dom=new JSDOM('<main></main><div id="notifications"></div>');
+ Object.assign(globalThis,{window:dom.window,document:dom.window.document,FormData:dom.window.FormData});state.session=null;
+ const requests=[];
+ globalThis.fetch=async url=>{
+  requests.push(url);
+  if(url.startsWith('/api/audit/export'))return new Response('csv');
+  return Response.json({data:{rows:[{id:'promo-create',actor_id:'super-user',actor_name:'Promotion editor',actor_role:'super_admin',module:'promotional_content',action:'create',entity_id:'promotion-id',created_at:'2026-01-01',result:'success'}],total:26,counts:{super_admin:26,admin:0,staff:0,bookings:0}}});
+ };
+ try{
+  for(const role of ['super_admin','admin']){
+   state.user={role};
+   document.querySelector('main').innerHTML=auditHeader()+await auditView();bindAudit();
+   const module=document.querySelector('[name="module"]');
+   module.value='promotional_content';module.onchange();await new Promise(setImmediate);
+   assert.equal(new URL(requests.at(-1),'https://example.test').searchParams.get('module'),'promotional_content','selected module must reach the audit reader');
+   assert.equal(module.selectedOptions[0].textContent,'Promotional Content');
+   assert.match(document.querySelector('#audit-results').textContent,/Promotional Content/);
+   document.querySelector('[data-audit-page="25"]').click();await new Promise(setImmediate);
+   assert.equal(requests.at(-1),'/api/audit?module=promotional_content&limit=25&offset=25');
+   dom.window.HTMLAnchorElement.prototype.click=()=>{};
+   await document.querySelector('#audit-export').onclick();
+   assert.equal(requests.at(-1),'/api/audit/export?module=promotional_content');
+   assert.deepEqual([...document.querySelector('[name="role"]').options].map(option=>option.value),role==='super_admin'?['','super_admin','admin','staff']:['','staff']);
+  }
+ }finally{dom.window.close();Object.assign(state,previous);Object.assign(globalThis,globals);}
+});

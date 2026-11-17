@@ -6,11 +6,11 @@ import {announcementBanners} from '../public/js/views/promotions.js';
 import {contentDefaults} from '../public/js/website-content.js';
 
 const announcements=[{kind:'announcement',audience:'public',title:'Latest <news>',message:'Published & available'}, {kind:'announcement',audience:'customer',title:'Members only',message:'Private update'}, {kind:'boost',audience:'public',title:'Package boost',message:'Not an announcement'}];
-test('customer Home includes permitted published announcements without exposing them to guests or staff',()=>{
+test('customer-and-guest Home announcements include guests while excluding operational roles',()=>{
  const previous={...state};try{
   state.promotions=announcements;state.user={role:'customer'};state.session={access_token:'fixture'};
   assert.match(announcementBanners(true),/Members only/);
-  state.user=null;state.session=null;assert.doesNotMatch(announcementBanners(true),/Members only/);
+  state.user=null;state.session=null;assert.match(announcementBanners(true),/Members only/);
   state.user={role:'staff'};state.session={access_token:'fixture'};assert.doesNotMatch(announcementBanners(true),/Members only/);
  }finally{Object.assign(state,previous);}
 });

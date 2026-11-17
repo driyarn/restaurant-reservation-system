@@ -7,18 +7,27 @@ import { loadConfig } from '../src/config.js';
 const value = { title:'A new menu', message:'Seasonal dining awaits.', audience:'public', status:'draft', starts_at:null, ends_at:null, placement:'announcement', target_id:null };
 function setup(){
  const calls=[]; const admin={rpc:async(name,args)=>{calls.push({name,args});return {data:name==='read_promotional_content'?[]:{id:'81000000-0000-4000-8000-000000000001',...args.p_content}};},from:()=>({select(){return this;},eq(){return this;},order:async()=>({data:[]})})};
- const clients={admin,forToken:role=>({auth:{getUser:async()=>({data:{user:{id:'81000000-0000-4000-8000-000000000002'}}})},from:()=>({select(){return this;},eq(){return this;},maybeSingle:async()=>({data:{id:'81000000-0000-4000-8000-000000000002',role,active:role!=='inactive'}})})})};
+ const clients={admin,forToken:role=>({auth:{getUser:async()=>role==='invalid'?{data:{user:null},error:{message:'Invalid JWT'}}:{data:{user:{id:'81000000-0000-4000-8000-000000000002'}}}},from:()=>({select(){return this;},eq(){return this;},maybeSingle:async()=>({data:{id:'81000000-0000-4000-8000-000000000002',role,active:role!=='inactive'}})})})};
  return {http:request(createApp({config:loadConfig({}),clients})),calls};
 }
-test('promotional reads derive customer audience from validated identity, never query parameters',async()=>{
+test('promotional reads include guests and customers in the customer audience and exclude operational roles',async()=>{
  const {http,calls}=setup();
- await http.get('/api/content/promotions?customer=true').expect(200);
- assert.equal(calls.at(-1).args.p_customer,false);
- await http.get('/api/content/promotions').set('Authorization','Bearer customer').expect(200);
- assert.equal(calls.at(-1).args.p_customer,true);
- await http.get('/api/content/promotions').set('Authorization','Bearer admin').expect(200);
- assert.equal(calls.at(-1).args.p_customer,false);
- await http.get('/api/content/promotions').set('Authorization','Bearer inactive').expect(403);
+ for(const query of ['', '?customer=false&role=admin']) {
+  await http.get('/api/content/promotions'+query).expect(200);
+  assert.deepEqual(calls.at(-1),{name:'read_promotional_content',args:{p_customer:true}});
+ }
+ for(const [role,eligible] of [['customer',true],['staff',false],['admin',false],['super_admin',false]]) {
+  await http.get('/api/content/promotions?customer=true&role=customer').set('Authorization','Bearer '+role).expect(200);
+  assert.deepEqual(calls.at(-1),{name:'read_promotional_content',args:{p_customer:eligible}});
+ }
+});
+
+test('invalid and inactive supplied identities cannot fall back to guest promotional access',async()=>{
+ const {http,calls}=setup();
+ for(const [authorization,status] of [['Bearer invalid',401],['Invalid customer',401],['Bearer inactive',403]]) {
+  await http.get('/api/content/promotions?customer=true').set('Authorization',authorization).expect(status);
+  assert.equal(calls.length,0,'Rejected identities must not read promotions');
+ }
 });
 test('only Super Admin can manage promotions with strict schedules, audience, placement and copy-only payloads',async()=>{
  const {http,calls}=setup(); const route='/api/settings/announcements';

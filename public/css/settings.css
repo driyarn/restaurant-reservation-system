@@ -104,7 +104,10 @@
 .promotion-settings .btn img {width:14px;height:14px;margin-right:6px;}
 .announcement-banner {background:#fff7e7;border:1px solid #edeae3;border-radius:8px;padding:16px 20px;margin-bottom:20px;overflow-wrap:anywhere;}
 .announcement-banner p {margin:4px 0 0;white-space:pre-wrap;}
-.public-home > .announcement-banner {margin:16px 24px;}
+.public-home .home-hero:has(.home-announcements) {flex-direction:column;align-items:stretch;justify-content:flex-start;padding-top:20px;}
+.home-announcements {width:100%;}
+.home-announcements .announcement-banner {margin:0 0 12px;}
+.home-hero:has(.home-announcements) .home-copy {align-self:flex-end;margin-top:32px;}
 .promotion-badge {background:#e4f1ea;color:#2d7a52;border-radius:8px;padding:8px 12px;margin-bottom:12px;overflow-wrap:anywhere;}
 .promotion-badge span {display:block;font-size:12px;white-space:pre-wrap;}
 .boost-settings .stats-grid {margin-bottom:20px;}
