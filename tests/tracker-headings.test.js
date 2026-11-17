@@ -21,7 +21,11 @@ async function page(path,role){
 
 for(const role of ['admin','staff']){
  test(`${role} profile greets the user's first name`,async()=>{
-  const dom=await page('profile',role);try{assert.equal(document.querySelector('.topbar h1').textContent,'Welcome, Alex!');}finally{dom.window.close();}
+  const dom=await page('profile',role);try{
+   assert.equal(document.querySelector('.topbar h1').textContent,'Welcome, Alex!');
+   assert.equal(document.querySelector('.profile-card h2 + p').textContent,`${role} account`);
+   assert.equal(document.querySelector('.super-admin-sidebar'),null);
+  }finally{dom.window.close();}
  });
  test(`${role} Transactions has one heading with the detailed description`,async()=>{
   const dom=await page('pos',role);try{
@@ -62,6 +66,17 @@ test('Admin opening Catalog directly is redirected and retains Accounting and th
 });
 test('customer Events and Reservations uses its own browser title',async()=>{
  const dom=await page('reservations','customer');try{assert.equal(document.title,'Events and Reservations · Krusty Krab');}finally{dom.window.close();}
+});
+test('Super Admin dashboard describes the complete operational overview',async()=>{
+ const dom=await page('dashboard','super_admin');try{
+  assert.equal(document.querySelector('.topbar p').textContent,'A complete overview of reservations, users, and restaurant operations');
+  assert.ok(document.querySelector('.sidebar.super-admin-sidebar'));
+ }finally{dom.window.close();}
+});
+test('Super Admin profile displays its readable role below the name',async()=>{
+ const dom=await page('profile','super_admin');try{
+  assert.equal(document.querySelector('.profile-card h2 + p').textContent,'Super Admin');
+ }finally{dom.window.close();}
 });
 test('accounting cash category has a readable label without changing the transaction',async()=>{
  const transaction={id:'tx-1',type:'receipt',description:'Package sale',category:'cash',amount_centavos:100,status:'confirmed'};

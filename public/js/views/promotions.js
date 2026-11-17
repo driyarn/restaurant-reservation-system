@@ -2,8 +2,9 @@ import { api, esc, state, date, localDate, imgUrl, formError, notify, modal, clo
 
 const audienceAllowed = item => item.audience !== 'customer' || (state.user?.role === 'customer' && Boolean(state.session));
 const icon = name => `<img src="/assets/${name}.svg" alt="">`;
-export function announcementBanners(home = false) {
- return (state.promotions || []).filter(p => p.kind === 'announcement' && audienceAllowed(p) && (!home || p.audience !== 'customer')).map(p =>
+export const visibleAnnouncements = () => (state.promotions || []).filter(p => p.kind === 'announcement' && audienceAllowed(p));
+export function announcementBanners() {
+ return visibleAnnouncements().map(p =>
   `<aside class="announcement-banner" aria-label="Announcement"><strong>${esc(p.title)}</strong><p>${esc(p.message)}</p></aside>`).join('');
 }
 export function boostBadge(p, event) {

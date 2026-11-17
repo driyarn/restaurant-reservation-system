@@ -3,7 +3,8 @@ import { api, date, empty, esc, formValues, notify, roleLabels, stats, superAdmi
 const pageSize = 25;
 const modules = {
   bookings: 'Reservations', payments: 'Payments', refunds: 'Refunds', tickets: 'Ticketing',
-  profiles: 'User Management', events: 'Events', packages: 'Packages', resources: 'Resources', expenses: 'Accounting'
+  profiles: 'User Management', events: 'Events', packages: 'Packages', resources: 'Resources', expenses: 'Accounting',
+  website_content: 'Website Content'
 };
 const headers = ['Log ID', 'User', 'Role', 'Module', 'Description', 'Date & time', 'Status'];
 

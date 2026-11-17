@@ -69,3 +69,27 @@ test('General Logs includes the Super Admin filter, role label and activity coun
   assert.doesNotMatch(document.querySelector('#audit-summary').textContent,/Super Admin activities/);
  }finally{dom.window.close();Object.assign(state,previous);Object.assign(globalThis,globals);}
 });
+
+test('Website Content activity can be selected, paged and exported from General Logs',async()=>{
+ const previous={...state},globals=Object.fromEntries(['window','document','FormData','fetch'].map(k=>[k,globalThis[k]]));
+ const dom=new JSDOM('<main></main><div id="notifications"></div>');
+ Object.assign(globalThis,{window:dom.window,document:dom.window.document,FormData:dom.window.FormData});state.user={role:'super_admin'};state.session=null;
+ const requests=[];
+ globalThis.fetch=async url=>{
+  requests.push(url);
+  if(url.startsWith('/api/audit/export'))return new Response('csv');
+  return Response.json({data:{rows:[{id:'website-publish',actor_id:'super-user',actor_name:'Content editor',actor_role:'super_admin',module:'website_content',action:'publish',created_at:'2026-01-01',result:'success'}],total:26,counts:{super_admin:26,admin:0,staff:0,bookings:0}}});
+ };
+ try{
+  document.querySelector('main').innerHTML=auditHeader()+await auditView();bindAudit();
+  const module=document.querySelector('[name="module"]');
+  module.value='website_content';module.onchange();await new Promise(setImmediate);
+  assert.equal(new URL(requests.at(-1),'https://example.test').searchParams.get('module'),'website_content');
+  assert.match(document.querySelector('#audit-results').textContent,/Website Content/);
+  document.querySelector('[data-audit-page="25"]').click();await new Promise(setImmediate);
+  assert.equal(requests.at(-1),'/api/audit?module=website_content&limit=25&offset=25');
+  dom.window.HTMLAnchorElement.prototype.click=()=>{};
+  await document.querySelector('#audit-export').onclick();
+  assert.equal(requests.at(-1),'/api/audit/export?module=website_content');
+ }finally{dom.window.close();Object.assign(state,previous);Object.assign(globalThis,globals);}
+});
