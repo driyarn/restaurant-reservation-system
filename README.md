@@ -53,7 +53,7 @@ For a **new empty project**, apply the files in `supabase/migrations/` in order 
 
 `npm.cmd run seed` requires the server-only key and inserts missing development catalog entries without overwriting existing changes. Seeds include future events and original local imagery; they create no accounts, reviews, payments or balances.
 
-## Xendit test checkout and legacy PayMongo
+## Xendit test checkout
 
 Cash payments are functional. Online checkout is implemented but remains disabled until these server-only values are set:
 
@@ -68,9 +68,7 @@ Register a reachable HTTPS Xendit callback pointing to `/api/webhooks/xendit`. L
 
 The browser return page does not mark bookings paid. The server checks the callback token, retrieves the Xendit session and payment, and verifies their stored identity, PHP amount and succeeded capture before atomically applying a receipt. Admin or Super Admin may reconcile money already returned externally by entering its completed refund ID; server retrieval verifies the original payment, amount, currency and succeeded status. The app does not send refunds automatically. Unallocated/late/excess receipts remain available for review. Read [payment integration details](docs/payments.md).
 
-Keep server-only `PAYMONGO_SECRET_KEY` and `PAYMONGO_WEBHOOK_SECRET` only for outstanding legacy attempts and refunds. `/api/webhooks/paymongo` retains signed test-webhook verification and provider retrieval. Existing PayMongo receipts remain readable; new checkout uses Xendit and never creates PayMongo sessions.
-
-Real Xendit session creation, callback delivery and refund retrieval have **not** been verified with provider credentials or a reachable HTTPS endpoint. Automated provider fixtures and isolated SQL tests verify application behavior, not live interoperability. Keep new checkout disabled until the separate configured test integration succeeds; legacy PayMongo provider interoperability is also unverified.
+Cash and Xendit are the supported payment methods. Automated provider fixtures and isolated SQL tests verify application behavior; they do not verify real Xendit session creation, callback delivery or refund retrieval. Verify those separately with a configured test account and reachable HTTPS endpoint before relying on online checkout.
 
 ## Business rules
 
@@ -125,7 +123,7 @@ Live site: [Restaurant Reservation System](https://restaurant-reservation-system
 
 Deploy the reviewed commit to the existing **Restaurant Reservation** team and **restaurant-reservation-system** project. Configure `APP_URL` to the exact assigned HTTPS origin, together with `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and server-only `SUPABASE_SECRET_KEY` in the Production environment. Store the server credential as a Secret. Production fails to start if required settings are missing, and browser configuration rejects a server key. Keep provider payment credentials unset while online checkout is disabled.
 
-Set Supabase Auth's Site URL to that origin and add exact callback URLs for `/?flow=verification`, `/?flow=recovery` (also used for Staff/Admin invitations). Preserve intentional local development callbacks; do not add wildcard Vercel deployment domains. Verify email delivery and Google provider configuration separately if enabled. Leaked-password protection requires a qualifying Supabase plan; do not purchase an upgrade automatically.
+Set Supabase Auth's Site URL to that origin and add exact callback URLs for `/?flow=verification`, `/?flow=recovery` (also used for Staff/Admin invitations). Preserve intentional local development callbacks; do not add wildcard Vercel deployment domains. Verify email delivery separately. Accounts use email and password. Leaked-password protection requires a qualifying Supabase plan; do not purchase an upgrade automatically.
 
 `vercel.json` applies CSP, HTTPS/HSTS, anti-framing, MIME-sniffing, referrer and browser-permission headers to CDN responses. API responses are private/no-store; authorization and RLS remain unchanged. Only Vercel enables single-hop proxy trust for client IP handling. The in-process request limiter is a burst safeguard per instance, not a distributed quota. Preview deployments retain Vercel sign-in protection. Production pages use application account authentication for protected data.
 

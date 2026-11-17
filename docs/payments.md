@@ -22,18 +22,14 @@ For an uncertain remote result, an administrator must locate the session in the 
 
 An unresolved payment attempt does not extend inventory occupancy. Availability and every booking mutation expire elapsed table holds under the same transaction advisory lock used by booking/payment commands. Expiry cancels the unpaid hold and removes occupancy, allowing another booking. All table confirmation paths share one helper; it checks full payment, booking state/date, active resource/capacity and overlapping occupancy. Late confirmed payments reacquire a free slot atomically. When the slot is unavailable, the receipt is retained once for administrator reconciliation and never displaces another booking. An exclusion constraint independently prevents overlaps. Provider event and payment IDs deduplicate repeated deliveries; an unexpected distinct extra receipt is retained separately as reconciliation money.
 
-## PayMongo history
-
-Keep `PAYMONGO_SECRET_KEY` and `PAYMONGO_WEBHOOK_SECRET` for outstanding legacy attempts and refunds. `/api/webhooks/paymongo` still verifies raw-body test signatures and retrieves the matching checkout before settlement. Existing pending sessions can be read/reused and verified expired; unfinished legacy creation requires administrator investigation. No new PayMongo session is created. Historical receipt methods and references remain readable.
-
 ## Refunds
 
 This app records **money already returned**; it never sends a refund automatically. Staff can record cash returns. Admin and Super Admin can record a completed online refund after server retrieval verifies its provider ID, original payment, amount, currency and succeeded status. SQL preserves attribution, reason, idempotency, policy entitlement and cumulative refund caps.
 
-Xendit uses `GET /v3/refunds/{refund_id}`, version `2024-11-11`, a `rfd-…` reference and `SUCCEEDED`. Legacy Xendit refund IDs are not supported by this V3 endpoint. Historical PayMongo uses `GET /refunds/{id}`, `ref_…`, `succeeded` and test-mode verification. The original receipt remains intact.
+Xendit uses `GET /v3/refunds/{refund_id}`, version `2024-11-11`, a `rfd-…` reference and `SUCCEEDED`. Legacy Xendit refund IDs are not supported by this V3 endpoint. The original receipt remains intact.
 
 ## Official references and verification limits
 
-Checked November 11, 2026: [create session](https://docs.xendit.co/apidocs/create-session), [retrieve session](https://docs.xendit.co/apidocs/get-session), [session webhooks](https://docs.xendit.co/apidocs/webhook-notification-sent-defined-webhook-url-updates-payment-session), [webhook handling](https://docs.xendit.co/docs/handling-webhooks), [retrieve payment](https://docs.xendit.co/apidocs/get-payment), [retrieve refund](https://docs.xendit.co/apidocs/get-a-refund), [PayMongo checkout retrieval](https://docs.paymongo.com/reference/get_checkout_sessions), [PayMongo refunds](https://docs.paymongo.com/reference/retrieve-a-refund).
+Checked November 11, 2026: [create session](https://docs.xendit.co/apidocs/create-session), [retrieve session](https://docs.xendit.co/apidocs/get-session), [session webhooks](https://docs.xendit.co/apidocs/webhook-notification-sent-defined-webhook-url-updates-payment-session), [webhook handling](https://docs.xendit.co/docs/handling-webhooks), [retrieve payment](https://docs.xendit.co/apidocs/get-payment), [retrieve refund](https://docs.xendit.co/apidocs/get-a-refund).
 
-Automated HTTP/provider fixtures and isolated PostgreSQL tests exercise the contract without remote provider actions. Browser fixtures verify fee, hold, reconciliation and refund presentation. Current development credentials/webhook configuration are absent and `APP_URL` is HTTP; no real Xendit checkout, refund retrieval or callback delivery has been verified. A configured test account and reachable HTTPS webhook are required for that separate integration check. No live migration is applied by these tests.
+Automated HTTP/provider fixtures and isolated PostgreSQL tests exercise the contract without remote provider actions. Browser fixtures verify fee, hold, reconciliation and refund presentation. Real Xendit checkout, refund retrieval and callback delivery need a separate integration check with a configured test account and reachable HTTPS webhook. No live migration is applied by these tests.

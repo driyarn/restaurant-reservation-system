@@ -91,7 +91,7 @@ test('Super Admin can submit Staff and Admin updates through REST only',async()=
     assert.equal(result.status,status,role);
   }
 });
-test('missing PayMongo credentials do not create pretend checkout',async()=>{
+test('missing Xendit credentials do not create pretend checkout',async()=>{
   const r=await request(appFor()).post('/api/bookings/22222222-2222-4222-8222-222222222222/checkout').set('Authorization','Bearer test').send({idempotency_key:'test-checkout'});
   assert.equal(r.status,503);
 });

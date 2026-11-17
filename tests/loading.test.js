@@ -140,7 +140,6 @@ test('sign-in pages and successful login transition without replacing the pendin
   globalThis.fetch=async url=>{
    if(url==='/api/config')return Response.json({data:{supabaseUrl:'https://fixture.invalid',supabasePublishableKey:'fixture'}});
    if(url==='/api/me')return Response.json({data:{id:'customer',role:'customer',display_name:'Tester',email:'fixture@example.test'}});
-   if(String(url).startsWith('https://fixture.invalid'))return Response.json({external:{google:false}});
    if(url==='/api/content'&&initial){initial=false;return content.promise;}
    if(url==='/api/bookings'){bookingStarted=true;return dashboard.promise;}
    return Response.json({data:url==='/api/content'?contentDefaults:[]});

@@ -4,16 +4,16 @@ import { JSDOM } from 'jsdom';
 import { state } from '../public/js/core.js';
 import { receipt } from '../public/js/views/reservations.js';
 
-for (const method of ['paymongo','xendit'])for (const status of ['pending','creating'])test(`reopening booking resumes the same ${status} ${method} attempt`,async()=>{
+for (const method of ['xendit'])for (const status of ['pending','creating'])test(`reopening booking resumes the same ${status} ${method} attempt`,async()=>{
   const dom=new JSDOM('<dialog id="dialog"></dialog><div id="notifications"></div>');
   globalThis.document=dom.window.document;globalThis.window=dom.window;
   globalThis.location={assign:()=>{}};
   const dialog=document.querySelector('dialog');dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;};
-  state.user={display_name:'QA Customer',role:'customer'};state.config={paymentsEnabled:method!=='paymongo',legacyPaymentsEnabled:true};
+  state.user={display_name:'QA Customer',role:'customer'};state.config={paymentsEnabled:true};
   const keys=[];
   const realFetch=globalThis.fetch;
   globalThis.fetch=async(path,options)=>{
-    if(options.method==='POST'){keys.push(JSON.parse(options.body).idempotency_key);return Response.json({data:{checkout_url:'https://checkout.paymongo.com/test'}});}
+    if(options.method==='POST'){keys.push(JSON.parse(options.body).idempotency_key);return Response.json({data:{checkout_url:'https://dev.xen.to/test'}});}
     return Response.json({data:{id:'booking',kind:'event',status:'pending',starts_at:'2099-12-01T10:00:00Z',total_centavos:10000,paid_centavos:0,payments:[{id:'payment',method,status,idempotency_key:'persisted-original-attempt',amount_centavos:10000}],tickets:[]}});
   };
   try{

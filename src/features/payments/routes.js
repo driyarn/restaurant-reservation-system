@@ -1,19 +1,17 @@
 import { Router } from 'express';
-import { createHash } from 'node:crypto';
 import { z, parse, uuid, amount, text, paging } from '../../middleware/validate.js';
 import { ADMIN_ROLES, OPERATIONAL_ROLES, requireRole } from '../../middleware/auth.js';
 import { AppError, unwrap } from '../../lib/errors.js';
 import { command } from '../../lib/commands.js';
-import { createPaymongo } from './paymongo.js';
 import { createXendit, phpToCentavos } from './xendit.js';
-import { verifyWebhook, verifyXenditWebhook } from './webhook.js';
+import { verifyXenditWebhook } from './webhook.js';
 
 const key = z.string().min(8).max(128).regex(/^[A-Za-z0-9_-]+$/);
 const cashInput = z.object({ amount_centavos: amount, idempotency_key: key }).strict();
 const checkoutInput = z.object({ idempotency_key: key }).strict();
 const refundInput = z.object({
   amount_centavos: amount, reason: text(1000), idempotency_key: key,
-  provider_refund_id: z.string().max(128).regex(/^(ref_|rfd-)[A-Za-z0-9_-]+$/).optional(),
+  provider_refund_id: z.string().max(128).regex(/^rfd-[A-Za-z0-9_-]+$/).optional(),
 }).strict();
 
 const unavailable = (message = 'Online payments are unavailable. Check server configuration and try again.') =>
@@ -24,47 +22,22 @@ async function providerRead(operation) {
   try { return await operation(); } catch { throw unavailable(); }
 }
 
-function paidPayment(session) {
-  if (!session || session.type !== 'checkout_session' || !/^cs_[A-Za-z0-9_-]+$/.test(session.id || '')
-    || session.attributes?.livemode !== false || !uuid.safeParse(session.attributes?.metadata?.booking_id).success) throw badWebhook();
-  const paid = session.attributes.payments?.filter(payment => payment.attributes?.status === 'paid');
-  if (!Array.isArray(paid) || paid.length !== 1) throw badWebhook();
-  const payment = paid[0];
-  if (!/^pay_[A-Za-z0-9_-]+$/.test(payment.id || '') || !amount.safeParse(payment.attributes.amount).success
-    || payment.attributes.currency !== 'PHP' || payment.attributes.livemode !== false) throw badWebhook();
-  return payment;
-}
-
-export function paymentRoutes({ config = {}, clients, paymongo, xendit } = {}) {
+export function paymentRoutes({ config = {}, clients, xendit } = {}) {
   const r = Router();
-  const provider = paymongo || createPaymongo({
-    secretKey: config.paymongoSecretKey, webhookSecret: config.paymongoWebhookSecret, baseUrl: config.appUrl,
-  });
   const sessions = xendit || createXendit({ secretKey: config.xenditSecretKey, baseUrl: config.appUrl });
-  function ready(method = 'xendit') {
-    const enabled = method === 'paymongo' ? (config.legacyPaymentsEnabled ?? config.paymentsEnabled) : config.paymentsEnabled;
-    if (!enabled || !clients?.admin) throw unavailable();
+  function ready() {
+    if (!config.paymentsEnabled || !clients?.admin) throw unavailable();
   }
 
   async function releaseIfExpired(providerCheckoutId, bookingId, online = {}) {
-    const method = online.method || 'paymongo';
-    ready(method);
-    if (method === 'xendit') {
-      const checkout = await providerRead(() => sessions.retrieveCheckout(providerCheckoutId));
-      if (checkout?.payment_session_id !== providerCheckoutId || checkout.reference_id !== online.id
-        || checkout.session_type !== 'PAY' || checkout.capture_method !== 'AUTOMATIC'
-        || checkout.currency !== 'PHP' || phpToCentavos(checkout.amount) !== online.amount_centavos) throw unavailable();
-      if (checkout.status !== 'EXPIRED') return false;
-      unwrap(await clients.admin.rpc('release_provider_checkout', { p_payload: { provider_checkout_id: providerCheckoutId, status: 'expired' } }));
-      return true;
-    }
-    const checkout = await providerRead(() => provider.retrieveCheckout(providerCheckoutId));
-    if (checkout?.id !== providerCheckoutId || checkout.type !== 'checkout_session'
-      || checkout.attributes?.livemode !== false || checkout.attributes?.metadata?.booking_id !== bookingId) throw unavailable();
-    if (checkout.attributes.status !== 'expired') return false;
-    unwrap(await clients.admin.rpc('release_provider_checkout', { p_payload: {
-      provider_checkout_id: providerCheckoutId, status: 'expired',
-    } }));
+    if (online.method !== 'xendit') throw unavailable();
+    ready();
+    const checkout = await providerRead(() => sessions.retrieveCheckout(providerCheckoutId));
+    if (checkout?.payment_session_id !== providerCheckoutId || checkout.reference_id !== online.id
+      || checkout.session_type !== 'PAY' || checkout.capture_method !== 'AUTOMATIC'
+      || checkout.currency !== 'PHP' || phpToCentavos(checkout.amount) !== online.amount_centavos) throw unavailable();
+    if (checkout.status !== 'EXPIRED') return false;
+    unwrap(await clients.admin.rpc('release_provider_checkout', { p_payload: { provider_checkout_id: providerCheckoutId, status: 'expired' } }));
     return true;
   }
 
@@ -94,24 +67,14 @@ export function paymentRoutes({ config = {}, clients, paymongo, xendit } = {}) {
   r.post('/bookings/:id/checkout', async (req, res) => {
     const body = parse(checkoutInput, req.body);
     const booking_id = parse(uuid, req.params.id);
-    let attempt;
-    if (!config.paymentsEnabled && config.legacyPaymentsEnabled) {
-      ready('paymongo');
-      // An unconfigured cutover must still permit recovery of an existing
-      // authorized legacy attempt, without preparing a new payment.
-      attempt = unwrap(await req.db.from('payments').select('*').eq('booking_id', booking_id).eq('idempotency_key', body.idempotency_key).maybeSingle());
-      if (!attempt || attempt.method !== 'paymongo') throw unavailable();
-    } else {
-      ready();
-      attempt = await command(req, 'create_checkout_attempt', { booking_id, ...body });
-    }
+    ready();
+    const attempt = await command(req, 'create_checkout_attempt', { booking_id, ...body });
     if (attempt.status === 'pending' && attempt.provider_checkout_id && attempt.checkout_url) {
       if (await releaseIfExpired(attempt.provider_checkout_id, booking_id, attempt)) {
         throw new AppError(409, 'CHECKOUT_EXPIRED', 'This checkout has expired. Start another payment using a new request key.');
       }
       return res.json({ data: attempt });
     }
-    if (attempt.method === 'paymongo') throw new AppError(409, 'CHECKOUT_RECONCILIATION_REQUIRED', 'This legacy PayMongo attempt requires administrator reconciliation. New PayMongo sessions are disabled.');
     if (attempt.method !== 'xendit' || attempt.status !== 'creating' || attempt.booking_id !== booking_id || !uuid.safeParse(attempt.id).success
       || !amount.safeParse(attempt.amount_centavos).success) throw new AppError(409, 'CHECKOUT_STATE', 'This payment attempt cannot start a checkout. Review the booking payments.');
     const age = Date.now() - Date.parse(attempt.created_at);
@@ -145,18 +108,13 @@ export function paymentRoutes({ config = {}, clients, paymongo, xendit } = {}) {
     const payment = unwrap(await req.db.from('payments').select('*,bookings!inner(id,customer_id)').eq('id', payment_id).maybeSingle());
     if (!payment) throw new AppError(404, 'NOT_FOUND', 'This payment is not available.');
     if (payment.status !== 'paid') throw new AppError(409, 'PAYMENT_STATE', 'Only a confirmed payment can be refunded.');
-    if (['paymongo', 'xendit'].includes(payment.method)) {
+    if (payment.method === 'xendit') {
       if (!ADMIN_ROLES.includes(req.actor.role)) throw new AppError(403, 'FORBIDDEN', 'An administrator must reconcile online refunds.');
       if (!body.provider_refund_id) throw new AppError(400, 'REFUND_REFERENCE_REQUIRED', 'Enter the confirmed provider refund reference.');
-      ready(payment.method);
-      const refund = await providerRead(() => (payment.method === 'xendit' ? sessions : provider).retrieveRefund(body.provider_refund_id));
-      const attributes = refund?.attributes;
-      const verified = payment.method === 'xendit'
-        ? refund?.refund_id === body.provider_refund_id && refund.status === 'SUCCEEDED' && refund.currency === 'PHP'
-          && phpToCentavos(refund.amount) === body.amount_centavos && payment.provider_payment_id && refund.payment_id === payment.provider_payment_id
-        : !(refund?.id !== body.provider_refund_id || refund.type !== 'refund' || attributes?.status !== 'succeeded'
-        || attributes.livemode !== false || attributes.currency !== 'PHP' || attributes.amount !== body.amount_centavos
-        || !payment.provider_payment_id || attributes.payment_id !== payment.provider_payment_id);
+      ready();
+      const refund = await providerRead(() => sessions.retrieveRefund(body.provider_refund_id));
+      const verified = refund?.refund_id === body.provider_refund_id && refund.status === 'SUCCEEDED' && refund.currency === 'PHP'
+          && phpToCentavos(refund.amount) === body.amount_centavos && payment.provider_payment_id && refund.payment_id === payment.provider_payment_id;
       if (!verified) {
         throw new AppError(422, 'REFUND_NOT_VERIFIED', 'The provider refund must be succeeded and match this payment, amount and currency.');
       }
@@ -172,32 +130,6 @@ export function paymentRoutes({ config = {}, clients, paymongo, xendit } = {}) {
     res.status(201).json({ data: await command(req, 'record_refund', { payment_id, ...body }) });
   });
 
-  r.post('/webhooks/paymongo', async (req, res) => {
-    ready('paymongo');
-    const event = verifyWebhook(req.body, req.headers['paymongo-signature'], config.paymongoWebhookSecret);
-    const details = event.data.type === 'event' ? event.data.attributes : event.data;
-    if (details.type !== 'checkout_session.payment.paid') return res.json({ data: { received: true, ignored: true } });
-    const signedSession = details.data;
-    const signedPayment = paidPayment(signedSession);
-    const session = await providerRead(() => provider.retrieveCheckout(signedSession.id));
-    const payment = paidPayment(session);
-    if (session.id !== signedSession.id || session.attributes.metadata.booking_id !== signedSession.attributes.metadata.booking_id
-      || payment.id !== signedPayment.id || payment.attributes.amount !== signedPayment.attributes.amount
-      || payment.attributes.currency !== signedPayment.attributes.currency) throw badWebhook();
-    // Legacy envelopes have a provider event ID. The current documented envelope
-    // omits one; a stable digest handles identical deliveries and SQL additionally
-    // deduplicates provider_payment_id across differently serialized deliveries.
-    const provider_event_id = event.data.type === 'event' ? event.data.id
-      : typeof event.data.id === 'string' && event.data.id.startsWith('evt_') ? event.data.id
-        : `body_${createHash('sha256').update(req.body).digest('hex')}`;
-    const result = await clients.admin.rpc('apply_provider_payment', { p_payload: {
-      booking_id: session.attributes.metadata.booking_id,
-      provider_event_id, provider_checkout_id: session.id, provider_payment_id: payment.id,
-      amount_centavos: payment.attributes.amount, currency: payment.attributes.currency,
-    } });
-    unwrap(result);
-    res.json({ data: { received: true } });
-  });
   r.post('/webhooks/xendit', async (req, res) => {
     ready();
     const event = verifyXenditWebhook(req.body, req.headers['x-callback-token'], config.xenditWebhookToken);
