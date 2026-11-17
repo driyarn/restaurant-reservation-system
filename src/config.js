@@ -13,10 +13,16 @@ export function loadConfig(env = process.env) {
   if (production) for (const key of ['SUPABASE_URL','SUPABASE_PUBLISHABLE_KEY','SUPABASE_SECRET_KEY']) if (!env[key]) throw new Error(`${key} is required in production`);
   if (supabaseUrl && new URL(supabaseUrl).protocol !== 'https:') throw new Error('SUPABASE_URL must use HTTPS');
   if (env.PAYMONGO_SECRET_KEY && !env.PAYMONGO_SECRET_KEY.startsWith('sk_test_')) throw new Error('Only PayMongo test keys are supported');
+  const smtpPort=Number(env.SMTP_PORT||587);
+  if(![465,587].includes(smtpPort))throw new Error('SMTP_PORT must be 465 or 587');
+  if(env.SMTP_FROM&&!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(env.SMTP_FROM))throw new Error('SMTP_FROM must be an email address');
+  if(/[\r\n]/.test(env.SMTP_FROM_NAME||''))throw new Error('SMTP_FROM_NAME must be a single line');
   return {
     port, appUrl: origin, supabaseUrl, production, vercel: env.VERCEL === '1',
     supabasePublishableKey,
     supabaseSecretKey: env.SUPABASE_SECRET_KEY || '',
+    cronSecret: env.CRON_SECRET || '',
+    smtp:{host:env.SMTP_HOST||'',port:smtpPort,user:env.SMTP_USER||'',password:env.SMTP_PASSWORD||'',from:env.SMTP_FROM||'',fromName:env.SMTP_FROM_NAME||'Krusty Krab',configured:Boolean(env.SMTP_HOST&&env.SMTP_USER&&env.SMTP_PASSWORD&&env.SMTP_FROM)},
     paymongoSecretKey: env.PAYMONGO_SECRET_KEY || '',
     paymongoWebhookSecret: env.PAYMONGO_WEBHOOK_SECRET || '',
     xenditSecretKey: env.XENDIT_SECRET_KEY || '',

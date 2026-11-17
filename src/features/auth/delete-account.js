@@ -9,15 +9,30 @@ export async function deleteCustomerAccount({clients,actor,password}) {
     const {data,error}=await verifier.auth.signInWithPassword({email:actor.email,password});
     verifiedSession=Boolean(data?.session?.access_token);
     if(error||data?.user?.id!==actor.id||!verifiedSession)throw new AppError(400,'INVALID_PASSWORD','Enter your current password to delete your account.');
-    unwrap(await clients.admin.rpc('check_customer_deletion',{p_user_id:actor.id}));
-    // The Auth deletion transaction also runs the obligation/anonymization trigger.
-    // Its session cascades revoke refresh tokens; inactive-profile RLS rejects old JWTs.
-    const removed=await clients.admin.auth.admin.deleteUser(actor.id,false);
-    if(removed.error)throw new AppError(503,'DELETE_FAILED','Your account could not be deleted. Please try again; resolve any active reservations or pending refunds first.');
-    return {deleted:true};
+    const result=unwrap(await clients.admin.rpc('request_customer_deletion',{p_user_id:actor.id}));
+    // The committed inactive profile immediately denies private-data access.
+    // A revocation outage must not misreport the committed lifecycle as failed.
+    try{await verifier.auth.signOut({scope:'global'});}catch{/* Inactive-profile guards remain effective. */}
+    return result;
   } finally {
     // Revoke just the temporary password-verification session on every outcome.
     // Do not globally sign out the customer's other sessions when deletion fails.
     if(verifiedSession)try{await verifier.auth.signOut({scope:'local'});}catch{/* The deleted Auth identity may already be unavailable. */}
+  }
+}
+
+export async function restoreCustomerAccount({clients,email,password}) {
+  if(!clients?.admin||!clients.forPasswordVerification)throw new AppError(503,'NOT_CONFIGURED','Account recovery is unavailable.');
+  const verifier=clients.forPasswordVerification();
+  let verifiedSession=false;
+  try {
+    const {data,error}=await verifier.auth.signInWithPassword({email,password});
+    verifiedSession=Boolean(data?.session?.access_token);
+    if(error||!data?.user?.id||!verifiedSession)throw new AppError(400,'INVALID_CREDENTIALS','Check your email and current password.');
+    // This service-only RPC enforces customer role, pending deletion and deadline.
+    unwrap(await clients.admin.rpc('restore_customer_account',{p_user_id:data.user.id}));
+    return {restored:true};
+  } finally {
+    if(verifiedSession)try{await verifier.auth.signOut({scope:'local'});}catch{/* Never return temporary credentials to the browser. */}
   }
 }

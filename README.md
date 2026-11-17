@@ -119,6 +119,8 @@ The Express server binds to loopback for local use. Vercel uses the root `app.js
 
 ## Vercel production deployment
 
+Account lifecycle cleanup runs daily at 19:00 UTC (03:00 Asia/Manila). Set a sensitive Production `CRON_SECRET` and server-only `SMTP_HOST`, `SMTP_PORT` (587 or 465), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, and `SMTP_FROM_NAME` for its transactional emails. Supabase Auth SMTP is configured separately. Customer deactivation and permanent deletion notifications are queued for the daily worker; failures retry for up to five attempts or seven days, then recipient addresses are purged. The worker rechecks recovery deadlines and outstanding obligations before permanently deleting accounts. Never invoke a production cleanup job as a destructive test; use the isolated lifecycle fixtures.
+
 Live site: [Restaurant Reservation System](https://restaurant-reservation-system-chi-six.vercel.app). Local and hosted instances currently use the same existing Supabase project.
 
 Deploy the reviewed commit to the existing **Restaurant Reservation** team and **restaurant-reservation-system** project. Configure `APP_URL` to the exact assigned HTTPS origin, together with `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and server-only `SUPABASE_SECRET_KEY` in the Production environment. Store the server credential as a Secret. Production fails to start if required settings are missing, and browser configuration rejects a server key. Keep provider payment credentials unset while online checkout is disabled.
