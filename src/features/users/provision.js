@@ -37,12 +37,16 @@ export async function provisionUser({clients, actor, email, displayName, role, a
   const redirectTo = new URL('/?flow=recovery', appUrl).href;
   const setup = unwrap(await admin.rpc('claim_user_provisioning_setup', setupArgs));
   if (!setup.sent) {
-    const {error} = await anonymous.auth.resetPasswordForEmail(email, {redirectTo});
+    let error;
+    try { ({error} = await anonymous.auth.resetPasswordForEmail(email, {redirectTo})); }
+    catch { error = {code:'transport_unavailable'}; }
     unwrap(await admin.rpc('record_user_provisioning_setup', {
       ...setupArgs, p_claim_id: setup.claim_id, p_sent: !error
     }));
     if (error) {
-      throw new AppError(503, 'SETUP_EMAIL_FAILED', 'The setup email could not be sent. Please try again.');
+      const pending=`The ${role==='admin'?'Admin':'Staff'} invitation is saved but inactive. Retry the same invitation after email delivery is available.`;
+      if(error.code==='over_email_send_rate_limit')throw new AppError(429,'SETUP_EMAIL_RATE_LIMIT',`Email sending is rate-limited. Check the custom SMTP configuration or retry later. ${pending}`);
+      throw new AppError(503, 'SETUP_EMAIL_FAILED', `The setup email could not be sent. Check the SMTP provider configuration. ${pending}`);
     }
   }
 

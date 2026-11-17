@@ -9,7 +9,7 @@ const actorId = '22222222-2222-4222-8222-222222222222';
 const userId = '33333333-3333-4333-8333-333333333333';
 const ok = data => ({data, error: null});
 
-function harness({actorRole = 'super_admin', existing = false, failFinalize = false, loseAuthResponse = false, failEmail = false, sendGate} = {}) {
+function harness({actorRole = 'super_admin', existing = false, failFinalize = false, loseAuthResponse = false, failEmail = false, emailErrorCode='over_email_send_rate_limit', throwEmail=false, sendGate} = {}) {
   let identity = existing ? {id:userId, email} : null;
   let profile;
   let setupSent = false;
@@ -71,9 +71,10 @@ function harness({actorRole = 'super_admin', existing = false, failFinalize = fa
           sent.push({recipient,...options});
           sending.resolve();
           await sendGate;
+          if(throwEmail){throwEmail=false;throw new Error('Fixture network failure');}
           if (failEmail) {
             failEmail = false;
-            return {error:{code:'over_email_send_rate_limit'}};
+            return {error:{code:emailErrorCode}};
           }
           return ok({});
         }
@@ -157,12 +158,24 @@ test('concurrent requests send a single setup email', async () => {
 test('an explicit setup email failure releases the claim for retry', async () => {
   const h = harness({failEmail:true});
   const failed = await h.invite();
-  assert.equal(failed.status, 503);
-  assert.equal(failed.body.error.code, 'SETUP_EMAIL_FAILED');
+  assert.equal(failed.status, 429);
+  assert.equal(failed.body.error.code, 'SETUP_EMAIL_RATE_LIMIT');
+  assert.match(failed.body.error.message,/inactive/i);
   assert.equal(h.profile(), undefined);
   assert.equal((await h.invite()).status, 201);
   assert.equal(h.sent.length, 2);
   assert.equal(h.created.length, 1);
+});
+
+for(const code of ['email_address_not_authorized','unexpected_failure'])test(`email delivery failure ${code} preserves a retryable invitation and explains SMTP`,async()=>{
+ const h=harness({failEmail:true,emailErrorCode:code});const failed=await h.invite('admin');
+ assert.equal(failed.status,503);assert.match(failed.body.error.message,/SMTP/);assert.match(failed.body.error.message,/Admin.*inactive/i);
+ assert.equal(h.profile(),undefined);assert.equal((await h.invite('admin')).status,201);assert.equal(h.created.length,1);
+});
+
+test('a thrown email transport error releases its claim so the same invitation can be retried',async()=>{
+ const h=harness({throwEmail:true});const failed=await h.invite();assert.equal(failed.status,503);assert.equal(failed.body.error.code,'SETUP_EMAIL_FAILED');
+ assert.doesNotMatch(JSON.stringify(failed.body),/Fixture network/);assert.equal((await h.invite()).status,201);assert.equal(h.created.length,1);
 });
 
 test('a lost Auth response is recovered using the reserved identity marker', async () => {

@@ -4,6 +4,7 @@ import { ADMIN_ROLES,requireRole } from '../../middleware/auth.js';
 import { unwrap } from '../../lib/errors.js';
 import { command } from '../../lib/commands.js';
 import { provisionUser } from './provision.js';
+import {normalizeInvitationName,validInvitationName,invitationNameMessage} from '../../../public/js/invitation-name.js';
 export function userRoutes({clients, config}) {
   const r=Router();
   r.get('/users',requireRole(...ADMIN_ROLES),async(req,res)=>{
@@ -20,7 +21,7 @@ export function userRoutes({clients, config}) {
   r.post('/users', requireRole('super_admin'), async (req, res) => {
     const {email, display_name: displayName, role} = parse(z.object({
       email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
-      display_name: text(100),
+      display_name: z.string().transform(normalizeInvitationName).refine(validInvitationName, invitationNameMessage),
       role: z.enum(['staff', 'admin'])
     }).strict(), req.body);
     const data = await provisionUser({clients, actor: req.actor, email, displayName, role, appUrl: config.appUrl});
