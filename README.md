@@ -21,6 +21,8 @@ The connected project is `restaurant-events` (`fcjjpywssysclmntbdqh`, Singapore)
 
 There are no permanent shared demo credentials. Sign up using an email address you control, verify it, and sign in. New accounts always have Customer permissions.
 
+The Terms and Conditions / Privacy Policy agreement starts unchecked and is required for sign-in. Remember me is optional: unchecked sessions use session storage; checked sessions use local storage until sign-out or expiry. Passwords are never stored. Customers who requested deletion can sign in within their 30-day recovery window to see a restoration confirmation. Declining keeps the account deactivated; confirming requires the current password again, cancels pending deletion, and returns to normal sign-in. Suspended or permanently deleted accounts cannot use this flow.
+
 Apply the migrations to the intended Supabase project. Set its `SUPABASE_URL` and server-only `SUPABASE_SECRET_KEY` in the trusted operator environment, then supply the exact email of the verified Customer account you want to make the first Super Admin.
 
 ```powershell

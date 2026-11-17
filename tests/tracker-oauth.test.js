@@ -24,7 +24,8 @@ test('sign in offers email and password without Google controls or an orphaned d
  assert.doesNotMatch(document.querySelector('main').textContent,/google/i);
  assert.equal(document.querySelector('[name="email"]').type,'email');
  assert.equal(document.querySelector('[name="password"]').autocomplete,'current-password');
- for(const route of ['/signup','/forgot','/restore'])assert.ok(document.querySelector(`a[href="#${route}"]`),`${route} remains available`);
+ for(const route of ['/signup','/forgot'])assert.ok(document.querySelector(`a[href="#${route}"]`),`${route} remains available`);
+ assert.equal(document.querySelector('a[href="#/restore"]'),null);
 });
 
 test('binding sign in makes no provider discovery request',async t=>{
@@ -35,7 +36,7 @@ test('binding sign in makes no provider discovery request',async t=>{
 test('email and password sign in still creates a session and opens the customer dashboard',async t=>{
  const ui=setup(t);bindAuth('/signin');
  const form=document.querySelector('#auth-form');
- form.elements.email.value='customer@example.test';form.elements.password.value='Password123!';
+ form.elements.email.value='customer@example.test';form.elements.password.value='Password123!';form.elements.agreement.checked=true;
  form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));await tick();
  assert.deepEqual(ui.passwords,[{email:'customer@example.test',password:'Password123!'}]);
  assert.deepEqual(ui.requests.map(request=>request.url),['/api/me']);

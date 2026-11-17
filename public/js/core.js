@@ -2,7 +2,7 @@ import { contentDefaults } from './website-content.js';
 import {requestBusy} from './loading.js';
 export {buttonBusy,skeleton} from './loading.js';
 
-export const state = {client:null,session:null,user:null,accountLifecycleNotice:null,config:{},packages:[],events:[],resources:[],content:contentDefaults};
+export const state = {client:null,session:null,user:null,authStorage:null,authenticating:false,accountLifecycleNotice:null,config:{},packages:[],events:[],resources:[],content:contentDefaults};
 export const esc = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const money = value => new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP'}).format(Number(value||0)/100);
 export const date = value => value ? new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'}).format(new Date(value)) : '—';

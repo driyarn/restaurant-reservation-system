@@ -3,42 +3,32 @@ import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 import {state} from '../public/js/core.js';
 import {authView,bindAuth} from '../public/js/views/public.js';
-
-function setup(t,{fail=false}={}) {
- const originals=Object.fromEntries(['window','document','location','fetch'].map(k=>[k,globalThis[k]])),previous={...state};
- const dom=new JSDOM('<div id="app"></div><div id="notifications"></div>',{url:'https://example.test/#/restore'});
- Object.assign(globalThis,{window:dom.window,document:dom.window.document,location:dom.window.location});
- const requests=[],signOuts=[];
- Object.assign(state,{accountLifecycleNotice:null,user:null,session:null,client:{auth:{async signOut(options){signOuts.push(options);return {error:null};}}}});
- globalThis.fetch=async(url,options)=>{requests.push({url,...options});return Response.json(fail?{error:{message:'The recovery deadline has passed.'}}:{data:{restored:true}},{status:fail?409:200});};
- document.querySelector('#app').innerHTML=authView('/restore');bindAuth('/restore');
- t.after(()=>{Object.assign(globalThis,originals);Object.assign(state,previous);dom.window.close();});
- return {requests,signOuts,form:document.querySelector('#auth-form')};
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+function setup(t,{code='ACCOUNT_RESTORE_AVAILABLE',wrongPassword=false,restoreFails=false}={}){
+ const dom=new JSDOM('<div id="app"></div><dialog id="dialog"></dialog><div id="notifications"></div>',{url:'https://example.test/#/signin'});
+ const keys=['window','document','location','fetch','FormData','Event'];const saved=Object.fromEntries(keys.map(k=>[k,globalThis[k]])),old={...state};
+ for(const key of keys.filter(k=>k!=='fetch'))globalThis[key]=dom.window[key];
+ const calls=[],requests=[];Object.assign(state,{user:null,session:null,authenticating:false,accountLifecycleNotice:null,authStorage:{setRememberMe:value=>calls.push(['remember',value])},client:{auth:{signInWithPassword:async input=>{calls.push(['signin',input]);return wrongPassword?{error:new Error('Invalid credentials')}:{data:{session:{access_token:'verified'}}};},signOut:async options=>{calls.push(['signout',options]);return {error:null};}}}});
+ globalThis.fetch=async(url,options)=>{requests.push({url,...options});return url==='/api/me'?Response.json({error:{code,message:'Account inactive'}},{status:403}):Response.json(restoreFails?{error:{message:'The recovery deadline has passed.'}}:{data:{restored:true}},{status:restoreFails?409:200});};
+ const dialog=document.querySelector('dialog');dialog.showModal=()=>{dialog.open=true;};dialog.close=()=>{dialog.open=false;};
+ document.querySelector('#app').innerHTML=authView('/signin');bindAuth('/signin');
+ const form=document.querySelector('#auth-form');form.elements.email.value='customer@example.test';form.elements.password.value='Password123!';if(form.elements.agreement)form.elements.agreement.checked=true;
+ t.after(()=>{Object.assign(globalThis,saved);Object.assign(state,old);dom.window.close();});
+ return {form,dialog,calls,requests,async login(){form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));await tick();await tick();}};
 }
-test('sign in exposes dedicated account restoration and restoration warns about deadline',t=>{
- const f=setup(t);assert.match(authView('/signin'),/href="#\/restore"/);assert.match(document.querySelector('h1').textContent,/restore/i);assert.match(document.querySelector('#app').textContent,/30.day/i);assert.equal(f.form.elements.password.autocomplete,'current-password');
+test('sign in removes the separate restore option and adds unchecked remember and required agreement in the requested positions',t=>{
+ const f=setup(t);assert.equal(document.querySelector('a[href="#/restore"]'),null);const remember=f.form.elements.remember,agreement=f.form.elements.agreement;assert.ok(remember);assert.equal(remember.type,'checkbox');assert.equal(remember.checked,false);assert.equal(remember.required,false);assert.ok(agreement);assert.equal(agreement.required,true);agreement.checked=false;
+ const inputs=[...f.form.querySelectorAll('input,button[type="submit"]')];assert.ok(inputs.indexOf(remember)>inputs.indexOf(f.form.elements.password));assert.ok(inputs.indexOf(agreement)>inputs.indexOf(f.form.querySelector('[type="submit"]')));assert.ok(f.form.querySelector('a[href="#/terms"]'));assert.ok(f.form.querySelector('a[href="#/privacy"]'));
 });
-for(const fail of [false,true])test(`restoration uses public API without creating a browser Auth session (failure: ${fail})`,async t=>{
- const f=setup(t,{fail});f.form.elements.email.value='customer@example.test';f.form.elements.password.value='current password';
- await f.form.onsubmit({preventDefault(){}});
- assert.equal(f.requests.length,1);assert.equal(f.requests[0].url,'/api/account/restore');assert.deepEqual(JSON.parse(f.requests[0].body),{email:'customer@example.test',password:'current password'});
- assert.equal(f.requests[0].headers.Authorization,undefined);assert.equal(state.session,null);assert.equal(state.user,null);assert.equal(f.form.querySelector('[type="submit"]').disabled,false);
- if(fail){assert.equal(location.hash,'#/restore');assert.equal(f.signOuts.length,0);assert.match(f.form.querySelector('[data-form-error]').textContent,/deadline/);}else{assert.equal(location.hash,'#/signin');assert.deepEqual(f.signOuts,[{scope:'local'}]);assert.equal(f.form.elements.password.value,'');assert.match(document.querySelector('#notifications').textContent,/sign in/i);}
+test('agreement is required before password authentication',async t=>{const f=setup(t);assert.ok(f.form.elements.agreement);f.form.elements.agreement.checked=false;await f.login();assert.equal(f.calls.length,0);});
+test('eligible login signs out the inactive session and asks before changing the account',async t=>{
+ const f=setup(t);await f.login();assert.equal(f.dialog.open,true);assert.equal(f.dialog.querySelector('input[type=password]').labels.length,1);assert.match(f.dialog.textContent,/cancel.*deactivation|restore/i);assert.match(f.dialog.textContent,/30.day/i);assert.equal(f.requests.length,1);assert.equal(state.user,null);assert.equal(state.session,null);assert.equal(f.form.elements.password.value,'');assert.ok(f.calls.some(c=>c[0]==='signout'&&c[1].scope==='local'));assert.equal(f.dialog.querySelector('[name="restore_password"]').value,'');
+ f.dialog.querySelector('[data-keep-deactivated]').click();assert.equal(f.dialog.open,false);assert.equal(f.requests.length,1);
 });
-
-test('restoration success remains visible on sign in after route notifications clear',async t=>{
- const f=setup(t);f.form.elements.email.value='customer@example.test';f.form.elements.password.value='current password';await f.form.onsubmit({preventDefault(){}});document.querySelector('#notifications').replaceChildren();assert.match(authView('/signin'),/account has been restored/i);
+for(const options of [{wrongPassword:true},{code:'INACTIVE_ACCOUNT'}])test('wrong passwords and ineligible accounts never offer restoration',async t=>{const f=setup(t,options);await f.login();assert.equal(f.dialog.open,false);assert.equal(f.requests.some(r=>r.url==='/api/account/restore'),false);assert.equal(state.authenticating,false);});
+for(const restoreFails of [false,true])test(`confirmed restoration re-verifies identity without browser credentials (failure ${restoreFails})`,async t=>{
+ const f=setup(t,{restoreFails});await f.login();assert.equal(f.dialog.open,true);const confirm=f.dialog.querySelector('form');confirm.elements.restore_password.value='verified again';confirm.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));await tick();await tick();
+ const restore=f.requests.find(r=>r.url==='/api/account/restore');assert.ok(restore);assert.equal(restore.headers.Authorization,undefined);assert.deepEqual(JSON.parse(restore.body),{email:'customer@example.test',password:'verified again'});assert.equal(state.session,null);assert.equal(state.user,null);
+ if(restoreFails){assert.equal(f.dialog.open,true);assert.match(confirm.textContent,/deadline/);}else{assert.equal(f.dialog.open,false);assert.match(authView('/signin'),/restored.*sign in/i);assert.equal(confirm.elements.restore_password.value,'');}
 });
-test('restoration ignores a stale browser token and never refreshes it',async t=>{
- const f=setup(t,{fail:true});state.session={access_token:'stale-token'};state.client.auth.refreshSession=()=>{throw new Error('Recovery must not refresh browser sessions');};
- f.form.elements.email.value='customer@example.test';f.form.elements.password.value='current password';await f.form.onsubmit({preventDefault(){}});assert.equal(f.requests[0].headers.Authorization,undefined);assert.equal(state.session.access_token,'stale-token');assert.equal(f.signOuts.length,0);
-});
-
-test('signed-out application renders restoration as a public route without loading private data',async t=>{
- const f=setup(t);const previousHistory=globalThis.history;globalThis.history=window.history;t.after(()=>{globalThis.history=previousHistory;});
- const dialog=document.createElement('dialog');dialog.id='dialog';dialog.close=()=>{};document.body.append(dialog);window.scrollTo=()=>{};
- const urls=[];globalThis.fetch=async url=>{urls.push(url);return Response.json({data:url==='/api/config'?{supabaseUrl:'',supabasePublishableKey:''}:url==='/api/content'?{text:{},images:{}}:[]});};
- await import('../public/js/app.js?account-recovery-public-test');
- for(let n=0;n<50&&!document.querySelector('.public-header');n++)await new Promise(resolve=>setTimeout(resolve,5));
- assert.equal(location.hash,'#/restore');assert.match(document.querySelector('#main h1').textContent,/Restore/);assert.equal(typeof document.querySelector('#auth-form').onsubmit,'function');assert.ok(document.querySelector('.public-header'));assert.equal(document.querySelector('.app-shell'),null);assert.equal(urls.includes('/api/me'),false);assert.equal(urls.includes('/api/packages'),false);
-});
+for(const remember of [false,true])test(`remember choice is applied before authentication (${remember})`,async t=>{const f=setup(t,{wrongPassword:true});assert.ok(f.form.elements.remember);f.form.elements.remember.checked=remember;await f.login();assert.deepEqual(f.calls[0],['remember',remember]);});
