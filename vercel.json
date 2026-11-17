@@ -4,6 +4,7 @@
   "buildCommand": "npm run build:vercel",
   "installCommand": "npm ci",
   "regions": ["sin1"],
+  "crons": [{"path":"/api/cron/account-lifecycle","schedule":"0 19 * * *"}],
   "headers": [
     {
       "source": "/(.*)",

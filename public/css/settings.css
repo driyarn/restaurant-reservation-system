@@ -102,8 +102,10 @@
 .promotion-row > div {flex:1; min-width:130px;}
 .promotion-row strong {font-size:12px;}
 .promotion-settings .btn img {width:14px;height:14px;margin-right:6px;}
-.announcement-banner {background:#fff7e7;border:1px solid #edeae3;border-radius:8px;padding:16px 20px;margin-bottom:20px;overflow-wrap:anywhere;}
-.announcement-banner p {margin:4px 0 0;white-space:pre-wrap;}
+.announcement-banner {position:relative;background:rgba(8,60,50,.9);border:1px solid var(--gold);border-left-width:3px;border-radius:2px;padding:16px 20px 16px 44px;margin-bottom:20px;color:#f3f0e8;overflow-wrap:anywhere;}
+.announcement-banner::before {content:'';position:absolute;left:20px;top:25px;width:7px;height:7px;background:var(--gold);transform:rotate(45deg);}
+.announcement-banner strong {display:block;color:var(--gold);font:600 18px/1.4 'Playfair Display',Georgia,serif;}
+.announcement-banner p {margin:4px 0 0;color:#f3f0e8;font:400 14px/1.6 'DM Sans',Arial,sans-serif;white-space:pre-wrap;}
 .public-home .home-hero:has(.home-announcements) {flex-direction:column;align-items:stretch;justify-content:flex-start;padding-top:20px;}
 .home-announcements {width:100%;}
 .home-announcements .announcement-banner {margin:0 0 12px;}
