@@ -12,13 +12,21 @@ function setup(){
 }
 test('promotional reads include guests and customers in the customer audience and exclude operational roles',async()=>{
  const {http,calls}=setup();
- for(const query of ['', '?customer=false&role=admin']) {
+ for(const query of ['', '?customer=false&role=admin&p_staff_admin=true&staff_admin=true']) {
   await http.get('/api/content/promotions'+query).expect(200);
-  assert.deepEqual(calls.at(-1),{name:'read_promotional_content',args:{p_customer:true}});
+  assert.deepEqual(calls.at(-1),{name:'read_promotional_content',args:{p_customer:true,p_staff_admin:false}});
  }
- for(const [role,eligible] of [['customer',true],['staff',false],['admin',false],['super_admin',false]]) {
-  await http.get('/api/content/promotions?customer=true&role=customer').set('Authorization','Bearer '+role).expect(200);
-  assert.deepEqual(calls.at(-1),{name:'read_promotional_content',args:{p_customer:eligible}});
+ for(const [role,eligible,internal] of [['customer',true,false],['staff',false,true],['admin',false,true],['super_admin',false,false]]) {
+  await http.get('/api/content/promotions?customer=true&role=customer&p_staff_admin=true').set('Authorization','Bearer '+role).expect(200);
+  assert.deepEqual(calls.at(-1),{name:'read_promotional_content',args:{p_customer:eligible,p_staff_admin:internal}});
+ }
+});
+
+test('Super Admin can save Staff and Admin announcements and package/event boosts',async()=>{
+ const {http,calls}=setup();
+ for(const [resource,placement,target_id] of [['announcements','announcement',null],['boosts','package','81000000-0000-4000-8000-000000000003'],['boosts','event','81000000-0000-4000-8000-000000000004']]) {
+  await http.post('/api/settings/'+resource).set('Authorization','Bearer super_admin').send({...value,audience:'staff_admin',placement,target_id}).expect(201);
+  assert.equal(calls.at(-1).args.p_content.audience,'staff_admin');
  }
 });
 

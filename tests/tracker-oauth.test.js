@@ -5,54 +5,41 @@ import {state} from '../public/js/core.js';
 import {authView,bindAuth} from '../public/js/views/public.js';
 
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-function setup(t,{settings={external:{google:true}},fetchError=false,oauthError=null,config=true}={}){
+function setup(t){
  const dom=new JSDOM('<div id="app"></div>',{url:'https://restaurant.example/#/signin'});
- const saved=Object.fromEntries(['window','document','location','fetch'].map(key=>[key,globalThis[key]]));
- Object.assign(globalThis,{window:dom.window,document:dom.window.document,location:dom.window.location});
- const requests=[],oauth=[];
- globalThis.fetch=async(...args)=>{requests.push(args);if(fetchError)throw new Error('private upstream credentials');return {ok:true,json:async()=>settings};};
- state.config=config?{supabaseUrl:'https://example.supabase.co',supabasePublishableKey:'public-test-key'}:{};
- state.client={auth:{signInWithOAuth:async args=>{oauth.push(args);return {error:oauthError};}}};
+ const keys=['window','document','location','fetch','FormData','Event'];
+ const saved=Object.fromEntries(keys.map(key=>[key,globalThis[key]])),previous={...state};
+ for(const key of keys.filter(key=>key!=='fetch'))globalThis[key]=dom.window[key];
+ const requests=[],passwords=[];
+ globalThis.fetch=async(url,options)=>{requests.push({url,options});return Response.json({data:{id:'customer',role:'customer'}});};
+ Object.assign(state,{user:null,session:null,accountLifecycleNotice:null,config:{supabaseUrl:'https://example.supabase.co',supabasePublishableKey:'public-test-key'},client:{auth:{signInWithPassword:async args=>{passwords.push(args);return {data:{session:{access_token:'session-token'}},error:null};}}}});
  document.querySelector('#app').innerHTML=authView('/signin');
- t.after(()=>{Object.assign(globalThis,saved);state.client=null;state.config={};dom.window.close();});
- return {requests,oauth,button:()=>document.querySelector('[data-google-signin]')};
+ t.after(()=>{Object.assign(globalThis,saved);Object.assign(state,previous);dom.window.close();});
+ return {requests,passwords};
 }
 
-test('enabled Google provider offers a real OAuth redirect with the public settings endpoint',async t=>{
+test('sign in offers email and password without Google controls or an orphaned divider',t=>{
+ setup(t);
+ assert.equal(document.querySelector('[data-google-signin],[data-google-status],#google-status,.divider'),null);
+ assert.doesNotMatch(document.querySelector('main').textContent,/google/i);
+ assert.equal(document.querySelector('[name="email"]').type,'email');
+ assert.equal(document.querySelector('[name="password"]').autocomplete,'current-password');
+ for(const route of ['/signup','/forgot','/restore'])assert.ok(document.querySelector(`a[href="#${route}"]`),`${route} remains available`);
+});
+
+test('binding sign in makes no provider discovery request',async t=>{
  const ui=setup(t);bindAuth('/signin');await tick();
- assert.ok(ui.button(),'Google sign-in button must exist');assert.equal(ui.button().disabled,false);
- assert.equal(ui.requests[0][0],'https://example.supabase.co/auth/v1/settings');
- assert.equal(ui.requests[0][1].headers.apikey,'public-test-key');
- ui.button().click();await tick();
- assert.deepEqual(ui.oauth,[{provider:'google',options:{redirectTo:'https://restaurant.example/'}}]);
- assert.equal(state.user,null);
+ assert.deepEqual(ui.requests,[]);
 });
-for(const [name,options] of [['disabled provider',{settings:{external:{google:false}}}],['missing configuration',{config:false}],['settings request failure',{fetchError:true}],['malformed settings',{settings:{}}]]){
- test(`${name} keeps Google sign-in unavailable`,async t=>{
-  const ui=setup(t,options);bindAuth('/signin');await tick();
-  assert.ok(ui.button(),'Google sign-in button must exist');assert.equal(ui.button().disabled,true);
-  ui.button().click();await tick();assert.equal(ui.oauth.length,0);
-  assert.match(document.querySelector('[data-google-status]').textContent,/unavailable|not configured/i);
-  assert.doesNotMatch(document.body.textContent,/private upstream credentials/);
-  if(!options.config&&options.config!==undefined)assert.equal(ui.requests.length,0);
- });
-}
-test('OAuth failures show a safe error and allow retry',async t=>{
- const ui=setup(t,{oauthError:new Error('private upstream credentials')});bindAuth('/signin');await tick();
- assert.ok(ui.button(),'Google sign-in button must exist');ui.button().click();await tick();
- assert.equal(ui.button().disabled,false);assert.match(document.querySelector('[data-google-status]').textContent,/try again/i);
- assert.doesNotMatch(document.body.textContent,/private upstream credentials/);
-});
-test('late provider settings never enable a detached sign-in form',async t=>{
- const ui=setup(t);let finish;globalThis.fetch=()=>new Promise(resolve=>{finish=resolve;});bindAuth('/signin');
- const oldButton=ui.button();assert.ok(oldButton,'Google sign-in button must exist');
- document.querySelector('#app').innerHTML=authView('/signup');location.hash='/signup';
- finish({ok:true,json:async()=>({external:{google:true}})});await tick();
- assert.equal(oldButton.disabled,true);assert.equal(ui.oauth.length,0);
-});
-test('late OAuth failures never reenable a detached button',async t=>{
- const ui=setup(t);let finish;state.client.auth.signInWithOAuth=()=>new Promise(resolve=>{finish=resolve;});
- bindAuth('/signin');await tick();const oldButton=ui.button();assert.ok(oldButton,'Google sign-in button must exist');oldButton.click();
- document.querySelector('#app').innerHTML=authView('/signup');location.hash='/signup';
- finish({error:new Error('upstream')});await tick();assert.equal(oldButton.disabled,true);
+
+test('email and password sign in still creates a session and opens the customer dashboard',async t=>{
+ const ui=setup(t);bindAuth('/signin');
+ const form=document.querySelector('#auth-form');
+ form.elements.email.value='customer@example.test';form.elements.password.value='Password123!';
+ form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));await tick();
+ assert.deepEqual(ui.passwords,[{email:'customer@example.test',password:'Password123!'}]);
+ assert.deepEqual(ui.requests.map(request=>request.url),['/api/me']);
+ assert.equal(ui.requests[0].options.headers.Authorization,'Bearer session-token');
+ assert.equal(state.user.id,'customer');assert.equal(location.hash,'#/dashboard');
+ assert.equal(form.querySelector('[type="submit"]').disabled,false);
 });

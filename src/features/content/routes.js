@@ -85,7 +85,7 @@ export function contentRoutes(clients) {
   const instant = z.iso.datetime({ offset: true }).nullable().default(null);
   const promotion = z.strictObject({
     title: z.string().trim().min(1).max(120), message: z.string().trim().min(1).max(2000),
-    audience: z.enum(['public', 'customer']), status: z.enum(['draft', 'published', 'archived']),
+    audience: z.enum(['public', 'customer', 'staff_admin']), status: z.enum(['draft', 'published', 'archived']),
     placement: z.enum(['announcement', 'package', 'event']), target_id: z.uuid().nullable().default(null),
     starts_at: instant, ends_at: instant
   }).refine(v => !v.starts_at || !v.ends_at || Date.parse(v.ends_at) > Date.parse(v.starts_at), 'End must be after start.');
@@ -95,8 +95,12 @@ export function contentRoutes(clients) {
   }, async (req, res) => {
     if (!db) return res.json({ data: [] });
     // The existing customer audience now includes signed-out guests. A supplied
-    // session must still pass authentication above; operational roles stay excluded.
-    const result = await db.rpc('read_promotional_content', { p_customer: !req.actor || req.actor.role === 'customer' });
+    // session must still pass authentication above. Internal copy is restricted
+    // to the verified Staff/Admin profile, never query parameters.
+    const result = await db.rpc('read_promotional_content', {
+      p_customer: !req.actor || req.actor.role === 'customer',
+      p_staff_admin: ['staff', 'admin'].includes(req.actor?.role)
+    });
     if (['42883', 'PGRST202'].includes(result.error?.code)) return res.json({ data: [] });
     res.json({ data: unwrap(result) });
   });

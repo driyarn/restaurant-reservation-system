@@ -11,7 +11,7 @@ test('health reports explicit database configuration state', async () => {
   assert.equal(res.body.data.databaseConfigured, false);
 });
 test('public configuration never returns server secrets', async () => {
-  const config = loadConfig({ SUPABASE_URL:'https://example.supabase.co', SUPABASE_PUBLISHABLE_KEY:'public-key', SUPABASE_SECRET_KEY:'private-secret', PAYMONGO_SECRET_KEY:'sk_test_secret' });
+  const config = loadConfig({ SUPABASE_URL:'https://example.supabase.co', SUPABASE_PUBLISHABLE_KEY:'public-key', SUPABASE_SECRET_KEY:'private-secret', XENDIT_SECRET_KEY:'xnd_development_secret' });
   const res = await request(createApp({config})).get('/api/config');
   assert.equal(res.body.data.supabasePublishableKey, 'public-key');
   assert.equal(JSON.stringify(res.body).includes('private-secret'), false);

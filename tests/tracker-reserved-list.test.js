@@ -47,11 +47,11 @@ for (const role of ['admin', 'staff', 'customer']) {
     Object.assign(state, { user: { role }, session: null, client: null });
     globalThis.fetch = async () => Response.json({ data: {
       id: 'booking', kind: 'table', status: 'completed', total_centavos: 100,
-      paid_centavos: 100, payments: ['cash', 'paymongo'].map(method => ({ method, status: 'paid' }))
+      paid_centavos: 100, payments: ['cash', 'xendit'].map(method => ({ method, status: 'paid' }))
     } });
     try {
       await receipt('booking');
-      assert.deepEqual([...document.querySelectorAll('tbody td:first-child')].map(td => td.textContent), ['Cash', 'PayMongo']);
+      assert.deepEqual([...document.querySelectorAll('tbody td:first-child')].map(td => td.textContent), ['Cash', 'Xendit']);
     } finally {
       globalThis.fetch = originalFetch;
       dom.window.close();

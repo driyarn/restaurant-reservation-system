@@ -18,7 +18,7 @@ import { contentRoutes } from './features/content/routes.js';
 import { lifecycleRoutes } from './features/lifecycle/routes.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-export function createApp({config,clients=createClients(config),paymongo,xendit}={}) {
+export function createApp({config,clients=createClients(config),xendit}={}) {
   const app=express();
   app.disable('x-powered-by');
   if(config.vercel)app.set('trust proxy',1);
@@ -29,19 +29,17 @@ export function createApp({config,clients=createClients(config),paymongo,xendit}
     if (!['GET','HEAD','OPTIONS'].includes(req.method) && req.headers.origin && req.headers.origin!==config.appUrl) return next(new AppError(403,'ORIGIN_DENIED','This origin is not allowed.'));
     next();
   });
-  // Raw parsing for provider signatures is registered before JSON middleware.
-  app.use('/api/webhooks/paymongo',express.raw({type:'application/json',limit:'256kb'}));
   app.use(express.json({limit:'64kb'}));
   app.get('/api/health',(req,res)=>res.json({data:{status:'ok',databaseConfigured:config.databaseConfigured}}));
-  app.get('/api/config',(req,res)=>res.json({data:{supabaseUrl:config.supabaseUrl,supabasePublishableKey:config.supabasePublishableKey,paymentsEnabled:config.paymentsEnabled,legacyPaymentsEnabled:config.legacyPaymentsEnabled}}));
+  app.get('/api/config',(req,res)=>res.json({data:{supabaseUrl:config.supabaseUrl,supabasePublishableKey:config.supabasePublishableKey,paymentsEnabled:config.paymentsEnabled}}));
   app.use('/api', (req,res,next)=>{
     const publicRead=['/packages','/events','/resources','/availability'].includes(req.path)&&req.method==='GET';
     if(publicRead&&!req.headers.authorization)return next();
-    if(['/webhooks/paymongo','/webhooks/xendit'].includes(req.path))return next();
+    if(req.path==='/webhooks/xendit')return next();
     if(!/^\/(me|packages|events|resources|availability|bookings|dashboard|customers|users|tickets|payments|accounting|expenses|audit|settings)(\/|$)/.test(req.path))return next();
     return authMiddleware(clients)(req,res,next);
   });
-  app.use('/api',lifecycleRoutes({config,clients}),catalogRoutes(clients),authRoutes({clients}),bookingRoutes(),userRoutes({clients,config}),ticketRoutes(),accountingRoutes(),auditRoutes(),contentRoutes(clients),paymentRoutes({config,clients,paymongo,xendit}));
+  app.use('/api',lifecycleRoutes({config,clients}),catalogRoutes(clients),authRoutes({clients}),bookingRoutes(),userRoutes({clients,config}),ticketRoutes(),accountingRoutes(),auditRoutes(),contentRoutes(clients),paymentRoutes({config,clients,xendit}));
   app.use('/vendor/bootstrap',express.static(path.join(root,'node_modules/bootstrap/dist/css')));
   app.get('/vendor/bootstrap/bootstrap.bundle.min.js',(req,res)=>res.sendFile(path.join(root,'node_modules/bootstrap/dist/js/bootstrap.bundle.min.js')));
   app.get('/vendor/supabase.js',(req,res)=>res.sendFile(path.join(root,'node_modules/@supabase/supabase-js/dist/umd/supabase.js')));
