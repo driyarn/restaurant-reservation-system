@@ -1,6 +1,7 @@
 import {flatPackage,packagePrice,packageGuests,packagePriceLabel} from '../package-pricing.js';
 import {state,esc,api,money,date,localDate,utcDate,title,stats,table,empty,badge,field,formFooter,submit,modal,closeModal,notify,confirmation,imgUrl,superAdmin,roleLabels} from '../core.js';
 import {bookingForm,bookingsTable,bindBookingButtons} from './reservations.js';
+import {normalizeInvitationName,validInvitationName,invitationNameMessage} from '../invitation-name.js';
 
 export async function posView(){state.customers=await api('/customers');return `<div class="pos-layout"><section><div class="toolbar"><label class="w-100" for="pos-search">Search packages<input class="form-control mt-1" id="pos-search" placeholder="Find a dining package"></label></div><div class="pos-products" id="pos-products">${posProducts(state.packages)}</div></section><aside class="panel pos-order"><div class="panel-header"><h3>Current order</h3></div><div class="panel-body"><form id="pos-order-form">${field('customer_id','Registered customer',{options:[{value:'',label:'Select customer'},...state.customers.map(c=>({value:c.id,label:`${c.display_name} · ${c.email||c.phone||c.id.slice(0,8)}`}))]})}<div id="pos-selection">${empty('Select a package','Choose a package from the catalog.')}</div>${field('guests','Guests',{type:'number',value:1,attrs:'min="1" max="1000" step="1"'})}<div class="offer-bottom mb-3"><span>Total</span><strong class="price" id="pos-total">${money(0)}</strong></div><p class="small muted">The server confirms resource availability and the final total. Collect cash or initiate checkout after the booking is saved.</p>${formFooter('Continue reservation')}<button class="btn btn-link w-100 mt-2" type="button" id="clear-order">Clear selection</button></form></div></aside></div>`;}
 function posProducts(rows){const packages=rows.filter(p=>p.published&&!p.archived);return packages.length?packages.map(p=>`<button class="pos-product" type="button" data-select-package="${esc(p.id)}"><span class="eyebrow">Dining package</span><h3>${esc(p.title)}</h3><strong>${money(packagePrice(p))}</strong><small>${esc(packageGuests(p))} · ${flatPackage(p)?'full package':'per guest'}</small></button>`).join(''):empty('No packages available','A Super Admin can create and publish packages in Catalog.');}
@@ -17,14 +18,30 @@ function openUserInvitation() {
   const dialog = modal('Invite Staff or Admin', `
     <p>The recipient will receive an email to set their password.</p>
     <form>
-      ${field('display_name', 'Display name', {attrs:'autocomplete="name" maxlength="100"'})}
+      ${field('display_name', 'Display name', {attrs:'autocomplete="name" maxlength="100" aria-describedby="invitation-name-error"'})}
+      <p id="invitation-name-error" class="small text-danger" role="alert" hidden></p>
       ${field('email', 'Email address', {type:'email', attrs:'autocomplete="email" maxlength="254"'})}
       ${field('role', 'Role', {options:[{value:'', label:'Select a role'}, ...['staff','admin'].map(role => ({value:role, label:roleLabels[role]}))]})}
       ${formFooter('Send invitation')}
     </form>
   `);
-  dialog.querySelector('form').onsubmit = event => {
+  const form = dialog.querySelector('form');
+  const nameInput = form.elements.display_name;
+  const nameError = dialog.querySelector('#invitation-name-error');
+  const validateName = () => {
+    const valid = validInvitationName(normalizeInvitationName(nameInput.value));
+    nameInput.setCustomValidity(valid ? '' : invitationNameMessage);
+    nameError.hidden = valid;
+    nameError.textContent = valid ? '' : invitationNameMessage;
+    if (valid) nameInput.removeAttribute('aria-invalid');
+    else nameInput.setAttribute('aria-invalid', 'true');
+    return valid;
+  };
+  nameInput.addEventListener('input', validateName);
+  form.onsubmit = event => {
     event.preventDefault();
+    if (!validateName()) { nameInput.focus(); return; }
+    nameInput.value = normalizeInvitationName(nameInput.value);
     submit(event.target, async values => {
       await api('/users', {method:'POST', body:values});
       closeModal();
