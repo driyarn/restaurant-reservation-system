@@ -27,7 +27,7 @@ function createTestApp() {
       async rpc(name, args) {
         calls.push([name, args.p_action, args.p_payload]);
         const { role: filter, module, q, limit, offset } = args.p_payload;
-        const rows = activities.filter(row => (row.actor_role === 'staff' || role === 'super_admin')
+        const rows = activities.filter(row => (['staff', 'admin'].includes(row.actor_role) || role === 'super_admin')
           && (!filter || row.actor_role === filter) && (!module || row.module === module)
           && (!q || row.action.includes(q)));
         return { data: { rows: rows.slice(offset, offset + limit), total: rows.length, counts: {} } };
@@ -40,7 +40,7 @@ function createTestApp() {
 test('audit list and export use the same scoped read and filters', async () => {
   const { app, calls } = createTestApp();
   const query = '?module=bookings&q=confirm';
-  for (const [role, expected] of [['admin', ['staff-log']], ['super_admin', ['super-log', 'other-super-log', 'staff-log', 'admin-log']]]) {
+  for (const [role, expected] of [['admin', ['staff-log', 'admin-log']], ['super_admin', ['super-log', 'other-super-log', 'staff-log', 'admin-log']]]) {
     const list = await request(app).get('/api/audit' + query).set('Authorization', 'Bearer ' + role).expect(200);
     const file = await request(app).get('/api/audit/export' + query).set('Authorization', 'Bearer ' + role).expect(200);
     assert.deepEqual(list.body.data.rows.map(row => row.id), expected);
@@ -58,7 +58,7 @@ test('audit list and export use the same scoped read and filters', async () => {
   }
 });
 
-test('audit endpoints reject Staff and Customer and cannot expand an Admin role filter', async () => {
+test('audit endpoints reject Staff and Customer and allow the Admin activity filter', async () => {
   const { app, calls } = createTestApp();
   for (const route of ['/api/audit', '/api/audit/export']) {
     await request(app).get(route).expect(401);
@@ -70,11 +70,11 @@ test('audit endpoints reject Staff and Customer and cannot expand an Admin role 
   assert.deepEqual(calls, []);
   const list = await request(app).get('/api/audit?role=admin').set('Authorization', 'Bearer admin').expect(200);
   const file = await request(app).get('/api/audit/export?role=admin').set('Authorization', 'Bearer admin').expect(200);
-  assert.deepEqual(list.body.data.rows, []);
-  assert.equal(file.text.trimEnd().split('\r\n').length, 1);
+  assert.deepEqual(list.body.data.rows.map(row => row.id), ['admin-log']);
+  assert.deepEqual(file.text.trimEnd().split('\r\n').slice(1).map(line => line.split(',')[0]), ['"admin-log"']);
 });
 
-test('Super Admin can filter its own role in list and CSV while Admin stays Staff-only', async () => {
+test('Super Admin can filter its own role in list and CSV while Admin cannot see Super Admin activity', async () => {
   const { app } = createTestApp();
   for (const [role, expected] of [['super_admin', ['super-log', 'other-super-log']], ['admin', []]]) {
     const query = '?role=super_admin&module=bookings&q=confirm';

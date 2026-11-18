@@ -65,8 +65,8 @@ test('General Logs includes the Super Admin filter, role label and activity coun
   state.user={role:'admin'};
   document.querySelector('main').innerHTML=auditHeader()+await auditView();
   assert.equal(document.querySelector('[name="role"] option[value="super_admin"]'),null);
-  assert.equal(document.querySelector('[name="role"] option[value="admin"]'),null);
-  assert.doesNotMatch(document.querySelector('#audit-summary').textContent,/Super Admin activities/);
+  assert.ok(document.querySelector('[name="role"] option[value="admin"]'),'Admin activity must be selectable');
+  assert.equal(document.querySelector('[data-audit-role="super_admin"]'),null);
  }finally{dom.window.close();Object.assign(state,previous);Object.assign(globalThis,globals);}
 });
 
@@ -96,9 +96,9 @@ test('audit summary combines activities into two cards with role shares, booking
   assert.doesNotMatch(summary.innerHTML,/NaN|Infinity/);
   assert.deepEqual([...summary.querySelectorAll('.audit-summary-segment')].map(item=>item.style.width),['0%','0%','0%']);
   assert.deepEqual([...summary.querySelectorAll('.audit-summary-percent')].map(item=>item.textContent),['0%','0%','0%']);
-  state.user={role:'admin'};data={rows:[],total:5,counts:{staff:5,bookings:2}};
+  state.user={role:'admin'};data={rows:[],total:5,counts:{admin:2,staff:3,bookings:2}};
   document.querySelector('main').innerHTML=auditHeader()+await auditView();
-  assert.deepEqual([...document.querySelectorAll('[data-audit-role]')].map(item=>item.textContent.replace(/\s+/g,' ').trim()),['Staff 5 100%']);
+  assert.deepEqual([...document.querySelectorAll('[data-audit-role]')].map(item=>item.textContent.replace(/\s+/g,' ').trim()),['Admin 2 40%','Staff 3 60%']);
   assert.equal(document.querySelectorAll('.audit-summary-card').length,2);
   assert.equal(document.querySelector('.audit-activity-total').textContent,'5');
   data={rows:[],total:'<img src=x onerror=alert(1)>',counts:{staff:'<svg onload=alert(1)>',bookings:'Infinity'}};
@@ -156,7 +156,35 @@ test('Promotional Content activity can be selected, paged and exported without c
    dom.window.HTMLAnchorElement.prototype.click=()=>{};
    await document.querySelector('#audit-export').onclick();
    assert.equal(requests.at(-1),'/api/audit/export?module=promotional_content');
-   assert.deepEqual([...document.querySelector('[name="role"]').options].map(option=>option.value),role==='super_admin'?['','super_admin','admin','staff']:['','staff']);
+   assert.deepEqual([...document.querySelector('[name="role"]').options].map(option=>option.value),role==='super_admin'?['','super_admin','admin','staff']:['','admin','staff']);
   }
+ }finally{dom.window.close();Object.assign(state,previous);Object.assign(globalThis,globals);}
+});
+
+
+test('Admin audit role filter pages and exports Admin records while omitting the Super Admin option',async()=>{
+ const previous={...state},globals=Object.fromEntries(['window','document','FormData','fetch'].map(k=>[k,globalThis[k]]));
+ const dom=new JSDOM('<main></main><div id="notifications"></div>');
+ Object.assign(globalThis,{window:dom.window,document:dom.window.document,FormData:dom.window.FormData});state.user={role:'admin'};state.session=null;
+ const requests=[];
+ globalThis.fetch=async url=>{
+  requests.push(url);
+  if(url.startsWith('/api/audit/export'))return new Response('csv');
+  return Response.json({data:{rows:[{id:'admin-log',actor_id:'admin-user',actor_name:'Admin Operator',actor_role:'admin',module:'bookings',action:'confirm',created_at:'2026-01-01',result:'success'}],total:26,counts:{admin:26,staff:0,bookings:26}}});
+ };
+ try{
+  document.querySelector('main').innerHTML=auditHeader()+await auditView();bindAudit();
+  const role=document.querySelector('[name="role"]');
+  assert.deepEqual([...role.options].map(option=>option.value),['','admin','staff']);
+  role.value='admin';role.onchange();await new Promise(setImmediate);
+  assert.equal(new URL(requests.at(-1),'https://example.test').searchParams.get('role'),'admin');
+  assert.match(document.querySelector('#audit-results').textContent,/Admin Operator\s+Admin/);
+  assert.match(document.querySelector('[data-audit-role="admin"]').textContent,/Admin\s+26\s+100%/);
+  assert.equal(document.querySelector('[data-audit-role="super_admin"]'),null);
+  document.querySelector('[data-audit-page="25"]').click();await new Promise(setImmediate);
+  assert.equal(requests.at(-1),'/api/audit?role=admin&limit=25&offset=25');
+  dom.window.HTMLAnchorElement.prototype.click=()=>{};
+  await document.querySelector('#audit-export').onclick();
+  assert.equal(requests.at(-1),'/api/audit/export?role=admin');
  }finally{dom.window.close();Object.assign(state,previous);Object.assign(globalThis,globals);}
 });

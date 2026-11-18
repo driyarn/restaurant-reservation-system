@@ -16,22 +16,27 @@ test('Contact Us includes the Figma information, form and original icons without
  }finally{dom.window.close();}
 });
 
-test('contact draft validates inputs and encodes the intended recipient, subject and message',async()=>{
- const {contactDraft}=await import('../public/js/views/contact.js');
+test('contact message validates inputs before submitting',async()=>{
+ const {contactMessage}=await import('../public/js/views/contact.js');
  const values={name:' Alex & Taylor ',email:'alex@example.com',subject:' Event & registration? ',message:'A private celebration\nfor 12 guests.'};
- const url=new URL(contactDraft(values));assert.equal(url.pathname,'krustykrab@gmail.com');assert.equal(url.searchParams.get('subject'),'Event & registration?');assert.match(url.searchParams.get('body'),/Alex & Taylor/);assert.match(url.searchParams.get('body'),/A private celebration\nfor 12 guests\./);
- for(const name of Object.keys(values))assert.throws(()=>contactDraft({...values,[name]:' '}));
- assert.throws(()=>contactDraft({...values,email:'not an email'}));assert.throws(()=>contactDraft({...values,message:'a'.repeat(2001)}));
- const safe=new URL(contactDraft({...values,subject:'Hello\r\nBcc: other@example.com'}));assert.doesNotMatch(safe.searchParams.get('subject'),/[\r\n]/);
+ const data=contactMessage(values);assert.equal(data.subject,'Event & registration?');assert.equal(data.name,'Alex & Taylor');assert.equal(data.message,values.message);
+ for(const name of Object.keys(values))assert.throws(()=>contactMessage({...values,[name]:' '}));
+ assert.throws(()=>contactMessage({...values,email:'not an email'}));assert.throws(()=>contactMessage({...values,message:'a'.repeat(2001)}));
+ assert.throws(()=>contactMessage({...values,subject:'Hello\r\nBcc: other@example.com'}));
 });
 
-test('contact submission opens a draft only after valid input and does not claim delivery',async()=>{
+test('contact submission sends validated message and reports acceptance',async()=>{
  const {bindContact}=await import('../public/js/views/contact.js');
  const dom=new JSDOM('<div id="notifications"></div>'+infoView('/contact'),{url:'https://example.com/#/contact'});
  Object.assign(globalThis,{window:dom.window,document:dom.window.document,FormData:dom.window.FormData});
  try{
   const drafts=[];bindContact(url=>drafts.push(url));const form=document.querySelector('#contact-form');form.requestSubmit();assert.equal(drafts.length,0);
   Object.assign(form.elements.name,{value:'Alex'});form.elements.email.value='alex@example.com';form.elements.subject.value='Event';form.elements.message.value='A private celebration';form.requestSubmit();await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(drafts.length,1);assert.match(document.querySelector('#contact-status').textContent,/draft/i);assert.doesNotMatch(document.querySelector('#contact-status').textContent,/successfully sent|delivered/i);assert.equal(form.elements.message.value,'A private celebration');
+  assert.equal(drafts.length,1);assert.match(document.querySelector('#contact-status').textContent,/submitted/i);assert.equal(drafts[0].email,'alex@example.com');assert.doesNotMatch(document.querySelector('#contact-status').textContent,/successfully sent|delivered/i);assert.equal(form.elements.message.value,'A private celebration');
  }finally{dom.window.close();}
+});
+
+test('contact SMTP failure retains the message and does not claim submission',async()=>{
+ const {bindContact}=await import('../public/js/views/contact.js');const dom=new JSDOM('<div id="notifications"></div>'+infoView('/contact'),{url:'https://example.com/#/contact'});const keys=['window','document','FormData'];const previous=Object.fromEntries(keys.map(k=>[k,globalThis[k]]));Object.assign(globalThis,{window:dom.window,document:dom.window.document,FormData:dom.window.FormData});
+ try{bindContact(async()=>{throw Error('Your message could not be submitted.');});const form=document.querySelector('#contact-form');for(const [key,value] of Object.entries({name:'Alex',email:'alex@example.com',subject:'Event',message:'A private celebration'}))form.elements[key].value=value;form.requestSubmit();await new Promise(r=>setImmediate(r));assert.equal(document.querySelector('#contact-status').textContent,'');assert.match(form.textContent,/could not be submitted/);assert.equal(form.elements.message.value,'A private celebration');}finally{Object.assign(globalThis,previous);dom.window.close();}
 });

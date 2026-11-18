@@ -40,9 +40,24 @@ begin
     or response#>>'{rows,0,actor_role}' <> 'staff' or response#>'{rows,0}' ? 'details' then
     raise exception 'Admin result did not preserve staff scope and snapshot';
   end if;
-  if public.app_read('audit', '{"role":"admin"}')->>'total' <> '0'
-    or public.app_read('audit', '{"q":"bug43-private-marker-20261116"}')->>'total' <> '0' then
-    raise exception 'Role or private text filter expanded Admin scope';
+  response := public.app_read('audit', '{"module":"bookings","q":"bug43_confirm"}');
+  if response->>'total' <> '2' or response#>>'{counts,admin}' <> '1'
+    or response#>>'{counts,staff}' <> '1' or response#>>'{counts,super_admin}' <> '0'
+    or response->'rows' <> public.app_read('audit', '{"module":"bookings","q":"bug43_confirm","export":true}')->'rows' then
+    raise exception 'Admin list/export must include Staff and Admin snapshots only';
+  end if;
+  response := public.app_read('audit', '{"role":"admin","module":"bookings","q":"bug43_confirm"}');
+  if response->>'total' <> '1' or response#>>'{rows,0,id}' <> 'b3000000-0000-4000-8000-000000000002'
+    or response->'rows' <> public.app_read('audit', '{"role":"admin","module":"bookings","q":"bug43_confirm","export":true}')->'rows' then
+    raise exception 'Admin role filter must include Admin actions in list and export';
+  end if;
+  response := public.app_read('audit', '{"module":"bookings","q":"bug43_confirm","limit":1,"offset":1}');
+  if response->>'total' <> '2' or jsonb_array_length(response->'rows') <> 1
+    or response#>>'{rows,0,id}' <> 'b3000000-0000-4000-8000-000000000001' then
+    raise exception 'Admin pagination must use the expanded role scope';
+  end if;
+  if public.app_read('audit', '{"q":"bug43-private-marker-20261116"}')->>'total' <> '0' then
+    raise exception 'Private audit details were searchable by Admin';
   end if;
   if public.app_read('audit', '{"role":"super_admin"}')->>'total' <> '0'
     or public.app_read('audit', '{"role":"super_admin","export":true}')->>'total' <> '0' then
@@ -53,6 +68,15 @@ begin
     raise exception 'Admin could read raw audit table';
   exception when insufficient_privilege then null;
   end;
+end;
+$$;
+
+select set_config('request.jwt.claim.sub', 'a3000000-0000-4000-8000-000000000001', true);
+do $$
+begin
+  if public.app_read('audit', '{"role":"admin","module":"bookings","q":"bug43_confirm"}')->>'total' <> '1' then
+    raise exception 'Admin cannot see another Admin activity';
+  end if;
 end;
 $$;
 
