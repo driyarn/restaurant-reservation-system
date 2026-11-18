@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import express from 'express';
 import request from 'supertest';
 import { paymentRoutes } from '../src/features/payments/routes.js';
+import { createXendit } from '../src/features/payments/xendit.js';
 import { errorHandler } from '../src/lib/errors.js';
 
 const bookingId = '11111111-1111-4111-8111-111111111111';
@@ -27,7 +28,7 @@ function harness(options = {}) {
   app.use(express.json());
   app.use((req, res, next) => { req.actor = { id: actorId, role: options.role || 'customer' }; req.db = db; next(); });
   const xendit = { retrieveCheckout:async id=>{calls.push({name:'retrieveCheckout',id});return options.checkout||checkout;},retrieveRefund:async id=>{calls.push({name:'retrieveRefund',id});return {refund_id:id,payment_id:'py-fixture',amount:50,currency:'PHP',status:'SUCCEEDED',...options.refundAttributes};}, createCheckout: async input => { calls.push({ name: 'createCheckout', input }); if (options.checkoutError) throw new Error('sk_test_sensitive failure'); return { id: 'ps-fixture', url: 'https://dev.xen.to/fixture' }; } };
-  app.use(paymentRoutes({ config: {paymentsEnabled:options.enabled!==false},clients:{admin:db},xendit }));
+  app.use(paymentRoutes({ config: {paymentsEnabled:options.enabled!==false,...options.config},clients:{admin:options.noAdmin?null:db},xendit:options.xendit||xendit }));
   app.use(errorHandler);
   return { app, calls, queryCalls };
 }
@@ -156,3 +157,26 @@ test('an old creating attempt requires administrator reconciliation', async () =
   assert.match(response.body.error.message, /reconcil/i);
   assert.equal(calls.some(call => call.name === 'createCheckout'), false);
 });
+
+test('confirmed refund verification works when checkout is disabled and still requires the admin database client', async () => {
+  const body = { amount_centavos: 5000, reason: 'Customer cancellation', provider_refund_id: 'rfd-fixture', idempotency_key: 'refund-test' };
+  const options = { role: 'admin', enabled: false, payment: { ...payment, method: 'xendit' } };
+  const configured = harness(options);
+  assert.equal((await request(configured.app).post(`/payments/${paymentId}/refunds`).send(body)).status, 201);
+  assert.equal(configured.calls.at(-1).name, 'finalize_provider_refund');
+  const missingAdmin = harness({ ...options, noAdmin: true });
+  assert.equal((await request(missingAdmin.app).post(`/payments/${paymentId}/refunds`).send(body)).status, 503);
+  assert.deepEqual(missingAdmin.calls, []);
+});
+
+for (const [status, code, expectedStatus] of [[404, 'REFUND_NOT_FOUND', 422], [401, 'REFUND_CONFIGURATION', 503], [403, 'REFUND_CONFIGURATION', 503], [429, 'REFUND_VERIFICATION_UNAVAILABLE', 503], [500, 'REFUND_VERIFICATION_UNAVAILABLE', 503]]) {
+  test(`refund route preserves safe provider HTTP ${status} guidance without recording any refund`, async () => {
+    const xendit = createXendit({ secretKey: 'test-only-key', fetchImpl: async () => Response.json({ message: 'secret-provider-response' }, { status }) });
+    const { app, calls } = harness({ role: 'admin', payment: { ...payment, method: 'xendit' }, xendit });
+    const response = await request(app).post(`/payments/${paymentId}/refunds`).send({ amount_centavos: 5000, reason: 'Customer cancellation', provider_refund_id: 'rfd-1402feb0-8b79-85ae-9d1e-e69394d3949c', idempotency_key: 'refund-test' });
+    assert.equal(response.status, expectedStatus);
+    assert.equal(response.body.error.code, code);
+    assert.doesNotMatch(JSON.stringify(response.body), /secret-provider-response|test-only-key/);
+    assert.deepEqual(calls, []);
+  });
+}

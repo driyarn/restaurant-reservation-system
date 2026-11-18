@@ -2,6 +2,11 @@ import { AppError } from '../../lib/errors.js';
 const identifier=/^[A-Za-z0-9_-]{1,128}$/;
 const hosts=new Set(['xen.to','dev.xen.to','checkout.xendit.co','checkout-staging.xendit.co']);
 const unavailable=()=>new AppError(503,'XENDIT_UNAVAILABLE','Xendit checkout is unavailable. Ask an administrator to review the payment configuration.');
+const refundFailure = status => {
+ if(status===404)return new AppError(422,'REFUND_NOT_FOUND','No V3 refund was found for that reference in the configured Xendit account and mode. Check the refund ID from the completed refund; legacy refund references are not supported.');
+ if(status===401||status===403)return new AppError(503,'REFUND_CONFIGURATION','Xendit could not authorize refund verification. Ask an administrator to check the server API key, permissions, account and test/live mode.');
+ return new AppError(503,'REFUND_VERIFICATION_UNAVAILABLE','Xendit refund verification is temporarily unavailable. Try recording the same confirmed refund again later; do not issue another refund.');
+};
 export function phpToCentavos(value) {
  if(typeof value!=='number'||!Number.isFinite(value)||value<=0) return null;
  const cents=Math.round(value*100);
@@ -13,12 +18,15 @@ export function checkoutUrl(value) {
 /** Server-only adapter. A local database claim, not an undocumented provider
  * idempotency header, prevents multiple POSTs after uncertain creation. */
 export function createXendit({secretKey,baseUrl,fetchImpl=fetch}={}) {
- async function request(path,{body,version}={}) {
-  if(!secretKey)throw unavailable();
+ async function request(path,{body,version,refund=false}={}) {
+  if(!secretKey)throw refund?refundFailure(401):unavailable();
+  let res;
   try {
-   const res=await fetchImpl(`https://api.xendit.co${path}`,{method:body?'POST':'GET',headers:{Authorization:`Basic ${Buffer.from(`${secretKey}:`).toString('base64')}`,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{}),...(version?{'api-version':'2024-11-11'}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(15000),redirect:'error'});
-   if(!res.ok)throw unavailable();const json=await res.json();if(!json||typeof json!=='object'||Array.isArray(json))throw unavailable();return json;
-  }catch{throw unavailable();}
+   res=await fetchImpl(`https://api.xendit.co${path}`,{method:body?'POST':'GET',headers:{Authorization:`Basic ${Buffer.from(`${secretKey}:`).toString('base64')}`,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{}),...(version?{'api-version':'2024-11-11'}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(15000),redirect:'error'});
+  }catch{throw refund?refundFailure():unavailable();}
+  if(!res.ok)throw refund?refundFailure(res.status):unavailable();
+  try {const json=await res.json();if(!json||typeof json!=='object'||Array.isArray(json))throw unavailable();return json;}
+  catch{throw refund?refundFailure():unavailable();}
  }
  function validId(id,prefix){if(typeof id!=='string'||!identifier.test(id)||!id.startsWith(prefix))throw new AppError(400,'INVALID_PAYMENT_INPUT','Invalid provider reference.');}
  return {
@@ -33,6 +41,6 @@ export function createXendit({secretKey,baseUrl,fetchImpl=fetch}={}) {
   },
   async retrieveCheckout(id){validId(id,'ps-');return request(`/sessions/${id}`);},
   async retrievePayment(id){validId(id,'py-');return request(`/v3/payments/${id}`,{version:true});},
-  async retrieveRefund(id){validId(id,'rfd-');return request(`/v3/refunds/${id}`,{version:true});},
+  async retrieveRefund(id){validId(id,'rfd-');return request(`/v3/refunds/${id}`,{version:true,refund:true});},
  };
 }

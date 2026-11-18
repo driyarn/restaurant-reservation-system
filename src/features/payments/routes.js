@@ -18,8 +18,13 @@ const unavailable = (message = 'Online payments are unavailable. Check server co
   new AppError(503, 'PAYMENTS_UNAVAILABLE', message);
 const badWebhook = () => new AppError(400, 'INVALID_WEBHOOK', 'The webhook does not match a verified test payment.');
 
-async function providerRead(operation) {
-  try { return await operation(); } catch { throw unavailable(); }
+const refundReadErrors = new Set(['REFUND_NOT_FOUND', 'REFUND_CONFIGURATION', 'REFUND_VERIFICATION_UNAVAILABLE']);
+async function providerRead(operation, { refund = false } = {}) {
+  try { return await operation(); } catch (error) {
+    // Only locally generated, sanitized refund errors may reach the client.
+    if (refund && error instanceof AppError && refundReadErrors.has(error.code)) throw error;
+    throw unavailable();
+  }
 }
 
 export function paymentRoutes({ config = {}, clients, xendit } = {}) {
@@ -27,6 +32,12 @@ export function paymentRoutes({ config = {}, clients, xendit } = {}) {
   const sessions = xendit || createXendit({ secretKey: config.xenditSecretKey, baseUrl: config.appUrl });
   function ready() {
     if (!config.paymentsEnabled || !clients?.admin) throw unavailable();
+  }
+  function refundReady() {
+    // Read-only verification does not create a checkout or receive a webhook.
+    if (!clients?.admin || (!xendit && !config.xenditSecretKey)) {
+      throw new AppError(503, 'REFUND_CONFIGURATION', 'Refund verification requires the server Xendit API key and administrator database connection. Ask an administrator to review the server configuration.');
+    }
   }
 
   async function releaseIfExpired(providerCheckoutId, bookingId, online = {}) {
@@ -111,8 +122,8 @@ export function paymentRoutes({ config = {}, clients, xendit } = {}) {
     if (payment.method === 'xendit') {
       if (!ADMIN_ROLES.includes(req.actor.role)) throw new AppError(403, 'FORBIDDEN', 'An administrator must reconcile online refunds.');
       if (!body.provider_refund_id) throw new AppError(400, 'REFUND_REFERENCE_REQUIRED', 'Enter the confirmed provider refund reference.');
-      ready();
-      const refund = await providerRead(() => sessions.retrieveRefund(body.provider_refund_id));
+      refundReady();
+      const refund = await providerRead(() => sessions.retrieveRefund(body.provider_refund_id), { refund: true });
       const verified = refund?.refund_id === body.provider_refund_id && refund.status === 'SUCCEEDED' && refund.currency === 'PHP'
           && phpToCentavos(refund.amount) === body.amount_centavos && payment.provider_payment_id && refund.payment_id === payment.provider_payment_id;
       if (!verified) {
