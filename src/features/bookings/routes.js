@@ -4,7 +4,7 @@ import { ADMIN_ROLES,OPERATIONAL_ROLES,requireRole } from '../../middleware/auth
 import { AppError,unwrap } from '../../lib/errors.js';
 import { command,readCommand } from '../../lib/commands.js';
 import { bookingSchema,bookingPatch,bookingKind,quoteSchema } from './schemas.js';
-const select='*,packages(*),events(*),resources(*),profiles!bookings_customer_id_fkey(id,display_name,phone),payments(*,refunds(*)),cancellation_requests!cancellation_requests_booking_id_fkey(*),refund_requests(*),xendit_refund_operations(*)';
+const select='*,packages(*),events(*),resources(*),profiles!bookings_customer_id_fkey(id,display_name,phone),payments(*,refunds(*)),cancellation_requests!cancellation_requests_booking_id_fkey(*),refund_requests(*)';
 export function bookingTotals(booking) {
   const paid=(booking.payments||[]).filter(p=>p.status==='paid'&&!p.reconciliation_required).reduce((s,p)=>s+p.amount_centavos-(p.refunds||[]).reduce((n,r)=>n+r.amount_centavos,0),0);
   return {...booking,paid_centavos:paid,outstanding_centavos:Math.max(0,booking.total_centavos-paid)};
