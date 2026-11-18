@@ -13,7 +13,11 @@ export function authMiddleware(clients) {
       if (error || !data?.user) throw new AppError(401,'UNAUTHENTICATED','Your session has expired. Please sign in again.');
       const profile = unwrap(await db.from('profiles').select('*').eq('id',data.user.id).maybeSingle());
       if (!profile?.active) {
-        if(profile?.role==='customer'&&!profile.deleted_at&&profile.deletion_requested_at&&Date.parse(profile.delete_after)>Date.now()) {
+        // RLS deliberately hides inactive profiles. A verified identity may
+        // receive a recovery signal, never authorization, through this lookup.
+        const recoveryProfile=profile|| (clients.admin ? unwrap(await clients.admin.from('profiles')
+          .select('id,role,active,deleted_at,deletion_requested_at,delete_after').eq('id',data.user.id).maybeSingle()) : null);
+        if(recoveryProfile?.active===false&&recoveryProfile.role==='customer'&&!recoveryProfile.deleted_at&&recoveryProfile.deletion_requested_at&&Date.parse(recoveryProfile.delete_after)>Date.now()) {
           throw new AppError(403,'ACCOUNT_RESTORE_AVAILABLE','This account is deactivated and is within its recovery period.');
         }
         throw new AppError(403,'INACTIVE_ACCOUNT','This account is inactive or has no profile.');
