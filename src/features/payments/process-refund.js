@@ -15,16 +15,28 @@ function matches(refund,operation,payment) {
 async function update(clients,operation,result) {
  return unwrap(await clients.admin.rpc('update_xendit_refund',{p_id:operation.id,p_result:result}));
 }
+const diagnosticMessages={
+ REFUND_CONFIGURATION:'Xendit rejected refund verification. Check the Production API key, Money-in permissions, and matching test/live account.',
+ REFUND_NOT_FOUND:'Xendit could not find the payment or refund in the configured account. Check the original reference and test/live mode. Do not send another refund.',
+ REFUND_UNRESOLVED:'Xendit returned no refund matching this attempt. Submission may have been interrupted or rejected. Reconcile the original payment with Xendit support before retrying; do not send another refund.',
+ REFUND_MISMATCH:'The Xendit response could not be matched to the approved amount, original payment and reference. Administrator reconciliation is required. Do not send another refund.',
+ REFUND_VERIFICATION_UNAVAILABLE:'Xendit verification could not complete. Check again later. If this continues, an administrator must check the provider connection. Do not send another refund.'
+};
+async function review(clients,operation,error,extra={},fallback='REFUND_MISMATCH'){
+ const code=Object.hasOwn(diagnosticMessages,error?.code)?error.code:error? 'REFUND_VERIFICATION_UNAVAILABLE':fallback;
+ const saved=await update(clients,operation,{status:'review',...extra});
+ return {...saved,diagnostic:{code,message:diagnosticMessages[code]}};
+}
 async function paymentFor(db,operation) {
  const payment=unwrap(await db.from('payments').select('id,method,status,provider_payment_id').eq('id',operation.payment_id).maybeSingle());
  if(!payment || payment.id!==operation.payment_id || payment.method!=='xendit' || payment.status!=='paid' || !/^py-[A-Za-z0-9_-]+$/.test(payment.provider_payment_id||''))throw stateError();
  return payment;
 }
 async function verifyAndSave({clients,provider,operation,payment,candidate}) {
- if(!matches(candidate,operation,payment))return update(clients,operation,{status:'review'});
+ if(!matches(candidate,operation,payment))return review(clients,operation);
  let verified;
- try{verified=await provider.retrieveRefund(candidate.refund_id);}catch{return update(clients,operation,{status:'review',provider_refund_id:candidate.refund_id});}
- if(!matches(verified,operation,payment) || verified.refund_id!==candidate.refund_id)return update(clients,operation,{status:'review'});
+ try{verified=await provider.retrieveRefund(candidate.refund_id);}catch(error){return review(clients,operation,error,{provider_refund_id:candidate.refund_id});}
+ if(!matches(verified,operation,payment) || verified.refund_id!==candidate.refund_id)return review(clients,operation);
  if(['SUCCEEDED','FAILED'].includes(verified.status))return update(clients,operation,{
   status:verified.status,refund_id:verified.refund_id,payment_id:verified.payment_id,
   amount_centavos:operation.amount_centavos,currency:'PHP',reference_id:operation.reference_id,
@@ -33,24 +45,24 @@ async function verifyAndSave({clients,provider,operation,payment,candidate}) {
 }
 async function reconcile({clients,provider,operation,payment,submit=false}) {
  let listed;
- try{listed=await provider.listRefunds(payment.provider_payment_id);}catch{return update(clients,operation,{status:'review'});}
+ try{listed=await provider.listRefunds(payment.provider_payment_id);}catch(error){return review(clients,operation,error);}
  // Xendit's list-for-payment contract returns a complete bare array. Unknown
  // envelopes (including any pagination metadata) require review.
- if(!Array.isArray(listed))return update(clients,operation,{status:'review'});
+ if(!Array.isArray(listed))return review(clients,operation);
  const candidates=listed.filter(refund=>refund?.reference_id===operation.reference_id);
- if(candidates.length>1)return update(clients,operation,{status:'review'});
+ if(candidates.length>1)return review(clients,operation);
  if(candidates.length===1)return verifyAndSave({clients,provider,operation,payment,candidate:candidates[0]});
  // A saved provider ID permits retrieval when the list has not caught up.
  if(operation.provider_refund_id){
-  let candidate;try{candidate=await provider.retrieveRefund(operation.provider_refund_id);}catch{return update(clients,operation,{status:'review'});}
-  if(candidate?.refund_id!==operation.provider_refund_id)return update(clients,operation,{status:'review'});
+  let candidate;try{candidate=await provider.retrieveRefund(operation.provider_refund_id);}catch(error){return review(clients,operation,error);}
+  if(candidate?.refund_id!==operation.provider_refund_id)return review(clients,operation);
   return verifyAndSave({clients,provider,operation,payment,candidate});
  }
  // An ambiguous claim is never retried, even when the provider list is empty.
- if(!submit)return update(clients,operation,{status:'review'});
+ if(!submit)return review(clients,operation,null,{},'REFUND_UNRESOLVED');
  let candidate;
  try{candidate=await provider.createRefund({paymentId:payment.provider_payment_id,amountCentavos:operation.amount_centavos,referenceId:operation.reference_id});}
- catch{return update(clients,operation,{status:'review'});}
+ catch(error){return review(clients,operation,error);}
  return verifyAndSave({clients,provider,operation,payment,candidate});
 }
 

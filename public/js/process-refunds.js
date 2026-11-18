@@ -37,7 +37,7 @@ export function bindProcessRefunds(dialog,booking,onRefresh){
  }
  dialog.querySelectorAll('[data-check-xendit-refund]').forEach(button=>button.addEventListener('click',async()=>{
   if(button.disabled)return;const release=buttonBusy(button);
-  try{await api(`/payments/${button.dataset.paymentId}/refund-operations/${button.dataset.checkXenditRefund}/check`,{method:'POST',body:{}});notify('Refund status checked.');if(button.isConnected)await onRefresh?.();}
+  try{const result=await api(`/payments/${button.dataset.paymentId}/refund-operations/${button.dataset.checkXenditRefund}/check`,{method:'POST',body:{}});if(button.isConnected)await onRefresh?.();if(result.diagnostic)modal('Refund verification needs attention',`<p role="alert">${esc(result.diagnostic.message)}</p><p class="small muted">Reference: ${esc(result.id)} · ${esc(result.diagnostic.code)}</p>`);else notify('Refund status checked.');}
   catch(error){notify(error.message,true);}finally{release();}
  }));
 }
