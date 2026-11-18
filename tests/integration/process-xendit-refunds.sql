@@ -1,0 +1,98 @@
+begin;
+do $test$
+declare c uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); room uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); pay uuid:=gen_random_uuid(); pay2 uuid:=gen_random_uuid(); req jsonb; op jsonb; claimed jsonb; result jsonb; verified jsonb;
+begin
+ insert into auth.users(id,email,email_confirmed_at) values(c,'process-c@example.invalid',now()),(a,'process-a@example.invalid',now());
+ update public.profiles set role='admin' where id=a;
+ insert into public.resources(id,label,capacity) values(room,'Process room',4);
+ insert into public.bookings(id,customer_id,created_by,source,kind,resource_id,starts_at,ends_at,guests,status,package_title,unit_price_centavos,total_centavos,idempotency_key,refund_percent)
+ values(b,c,c,'customer','table',room,now()+interval '7 days',now()+interval '7 days 2 hours',2,'cancelled','Process table',1000,2000,'process-fixture',50);
+ insert into public.payments(id,booking_id,amount_centavos,method,status,idempotency_key,created_by,provider_payment_id) values(pay,b,1000,'xendit','paid','process-payment',a,'py-process'),(pay2,b,1000,'xendit','paid','process-payment2',a,'py-process2');
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',c,'role','authenticated')::text,true);
+ req:=public.refund_request_command('request_refund',jsonb_build_object('id',b,'reason','Please refund'));
+ begin perform public.prepare_xendit_refund(jsonb_build_object('payment_id',pay,'request_id',req->>'id','amount_centavos',1000,'idempotency_key','process-key')); raise exception 'TEST: Customer processed'; exception when others then if sqlerrm not like 'FORBIDDEN:%' then raise; end if; end;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);
+ begin perform public.prepare_xendit_refund(jsonb_build_object('payment_id',pay,'request_id',req->>'id','amount_centavos',1000,'idempotency_key','process-key')); raise exception 'TEST: Unapproved processed'; exception when others then if sqlerrm not like 'CONFLICT:%' then raise; end if; end;
+ req:=public.refund_request_command('approve_refund_request',jsonb_build_object('id',b,'request_id',req->>'id','reason','Reviewed','amount_centavos',1000));
+ op:=public.prepare_xendit_refund(jsonb_build_object('payment_id',pay,'request_id',req->>'id','amount_centavos',1000,'idempotency_key','process-key'));
+ result:=public.prepare_xendit_refund(jsonb_build_object('payment_id',pay,'request_id',req->>'id','amount_centavos',1000,'idempotency_key','another-key'));
+ if result->>'id'<>op->>'id' then raise exception 'Duplicate attempt'; end if;
+ begin perform public.prepare_xendit_refund(jsonb_build_object('payment_id',pay,'request_id',req->>'id','amount_centavos',100,'idempotency_key','different-confirmed-amount')); raise exception 'TEST: Confirmation amount differs from unresolved attempt'; exception when others then if sqlerrm not like 'CONFLICT:%' then raise; end if; end;
+ begin perform public.prepare_xendit_refund(jsonb_build_object('payment_id',pay2,'request_id',req->>'id','amount_centavos',1,'idempotency_key','other-receipt')); raise exception 'TEST: Cross receipt cap'; exception when others then if sqlerrm not like 'INVALID:%' then raise; end if; end;
+ begin perform public.claim_xendit_refund((op->>'id')::uuid); raise exception 'TEST: Auth claim'; exception when others then if sqlerrm not like 'FORBIDDEN:%' then raise; end if; end;
+ perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+ claimed:=public.claim_xendit_refund((op->>'id')::uuid);
+ result:=public.claim_xendit_refund((op->>'id')::uuid);
+ if claimed->>'submit'<>'true' or result->>'submit'<>'false' then raise exception 'Claim not exactly once'; end if;
+ perform public.update_xendit_refund((op->>'id')::uuid,'{"status":"pending","provider_refund_id":"re-process"}');
+ if exists(select 1 from public.refunds where booking_id=b) then raise exception 'Pending wrote ledger'; end if;
+ begin perform public.finalize_provider_refund(jsonb_build_object('payment_id',pay2,'actor_id',a,'amount_centavos',1,'reason','Unrelated','provider_refund_id','re-unrelated','idempotency_key','unrelated')); raise exception 'TEST: Manual consumed reservation'; exception when others then if sqlerrm not like 'CONFLICT:%' then raise; end if; end;
+ begin perform public.update_xendit_refund((op->>'id')::uuid,'{"status":"failed"}'); raise exception 'TEST: Unverified failure'; exception when others then if sqlerrm not like 'INVALID:%' then raise; end if; end;
+ verified:=jsonb_build_object('status','SUCCEEDED','refund_id','re-process','payment_id','py-process','amount_centavos',1000,'currency','PHP','reference_id',op->>'reference_id');
+ begin perform public.update_xendit_refund((op->>'id')::uuid,verified||'{"currency":"USD"}'); raise exception 'TEST: Wrong currency'; exception when others then if sqlerrm not like 'INVALID:%' then raise; end if; end;
+ begin perform public.update_xendit_refund((op->>'id')::uuid,verified||'{"payment_id":"py-process2"}'); raise exception 'TEST: Wrong payment'; exception when others then if sqlerrm not like 'INVALID:%' then raise; end if; end;
+ begin perform public.update_xendit_refund((op->>'id')::uuid,verified||'{"amount_centavos":999}'); raise exception 'TEST: Wrong amount'; exception when others then if sqlerrm not like 'INVALID:%' then raise; end if; end;
+ perform public.update_xendit_refund((op->>'id')::uuid,verified);
+ perform public.update_xendit_refund((op->>'id')::uuid,verified);
+ begin perform public.update_xendit_refund((op->>'id')::uuid,'{"status":"review"}'); raise exception 'TEST: Late review downgraded success'; exception when others then if sqlerrm not like 'CONFLICT:%' then raise; end if; end;
+ begin perform public.update_xendit_refund((op->>'id')::uuid,verified||'{"status":"FAILED"}'); raise exception 'TEST: Late failure downgraded success'; exception when others then if sqlerrm not like 'CONFLICT:%' then raise; end if; end;
+ if public.claim_xendit_refund((op->>'id')::uuid)->>'submit'<>'false' then raise exception 'Settled attempt resubmitted'; end if;
+ if (select count(*) from public.refunds where booking_id=b)<>1 or not exists(select 1 from public.refund_requests where id=(req->>'id')::uuid and status='fulfilled') then raise exception 'Settlement not once or request not fulfilled'; end if;
+ if not exists(select 1 from public.audit_log where actor_id=a and action='provider_refund' and entity_id=b) then raise exception 'Original attribution lost'; end if;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',c,'role','authenticated')::text,true);
+ execute 'set local role authenticated';
+ if (select count(*) from public.xendit_refund_operations where booking_id=b)<>1 then raise exception 'Owner read denied'; end if;
+ begin update public.xendit_refund_operations set status='review'; raise exception 'TEST: Direct write'; exception when insufficient_privilege then null; end;
+ execute 'reset role';
+end $test$;
+-- Uncertain attempts retain reservations; only a matching provider FAILED releases one.
+do $test$
+declare c uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid(); room uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); pay uuid:=gen_random_uuid(); cash uuid:=gen_random_uuid(); req jsonb; op jsonb; result jsonb;
+begin
+ insert into auth.users(id,email,email_confirmed_at) values(c,'retry-c@example.invalid',now()),(a,'retry-a@example.invalid',now()),(outsider,'retry-other@example.invalid',now());
+ update public.profiles set role='super_admin' where id=a;
+ insert into public.resources(id,label,capacity) values(room,'Retry room',4);
+ insert into public.bookings(id,customer_id,created_by,source,kind,resource_id,starts_at,ends_at,guests,status,package_title,unit_price_centavos,total_centavos,idempotency_key,refund_percent)
+ values(b,c,c,'customer','table',room,now()+interval '7 days',now()+interval '7 days 2 hours',2,'cancelled','Retry table',1000,2000,'retry-fixture',null);
+ insert into public.payments(id,booking_id,amount_centavos,method,status,idempotency_key,created_by,provider_payment_id) values(pay,b,1000,'xendit','paid','retry-payment',a,'py-retry'),(cash,b,1000,'cash','paid','retry-cash',a,null);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',c,'role','authenticated')::text,true);
+ req:=public.refund_request_command('request_refund',jsonb_build_object('id',b,'reason','Please refund'));
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);
+ perform public.refund_request_command('approve_refund_request',jsonb_build_object('id',b,'request_id',req->>'id','reason','Approved','amount_centavos',1000));
+ update auth.users set email_confirmed_at=null where id=a;
+ begin perform public.prepare_xendit_refund(jsonb_build_object('payment_id',pay,'request_id',req->>'id','amount_centavos',1000,'idempotency_key','retry-key')); raise exception 'TEST: Unverified admin'; exception when others then if sqlerrm not like 'FORBIDDEN:%' then raise; end if; end;
+ update auth.users set email_confirmed_at=now() where id=a;
+ execute 'set local role authenticated';
+ op:=public.prepare_xendit_refund(jsonb_build_object('payment_id',pay,'request_id',req->>'id','amount_centavos',1000,'idempotency_key','retry-key'));
+ execute 'reset role';
+ perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+ perform public.claim_xendit_refund((op->>'id')::uuid);
+ perform public.update_xendit_refund((op->>'id')::uuid,'{"status":"review"}');
+ begin perform private.check_customer_obligations(c); raise exception 'TEST: Unresolved delete'; exception when others then if sqlerrm not like 'CONFLICT:%' then raise; end if; end;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);
+ begin perform public.app_command('record_refund',jsonb_build_object('payment_id',cash,'amount_centavos',1,'reason','Cash confirmed','idempotency_key','reserved-cash')); raise exception 'TEST: Cash consumed reservation'; exception when others then if sqlerrm not like 'CONFLICT:%' then raise; end if; end;
+ result:=public.prepare_xendit_refund(jsonb_build_object('payment_id',pay,'request_id',req->>'id','amount_centavos',1000,'idempotency_key','retry-different'));
+ if result->>'id'<>op->>'id' then raise exception 'Review allowed retry'; end if;
+ perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+ perform public.update_xendit_refund((op->>'id')::uuid,jsonb_build_object('status','FAILED','refund_id','re-failed','payment_id','py-retry','amount_centavos',1000,'currency','PHP','reference_id',op->>'reference_id'));
+ begin perform public.update_xendit_refund((op->>'id')::uuid,'{"status":"pending"}'); raise exception 'TEST: Late pending reopened failure'; exception when others then if sqlerrm not like 'CONFLICT:%' then raise; end if; end;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated')::text,true);
+ result:=public.prepare_xendit_refund(jsonb_build_object('payment_id',pay,'request_id',req->>'id','amount_centavos',1000,'idempotency_key','retry-fresh'));
+ if result->>'id'=op->>'id' then raise exception 'Verified failure prevented fresh attempt'; end if;
+ op:=result;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',outsider,'role','authenticated')::text,true);
+ execute 'set local role authenticated';
+ if exists(select 1 from public.xendit_refund_operations where booking_id=b) then raise exception 'Stranger read operations'; end if;
+ execute 'reset role';
+ update public.profiles set active=false where id=c;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',c,'role','authenticated')::text,true);
+ execute 'set local role authenticated';
+ if exists(select 1 from public.xendit_refund_operations where booking_id=b) then raise exception 'Inactive owner read operations'; end if;
+ execute 'reset role';
+ -- Settlement remains accountable after original operator is deactivated.
+ update public.profiles set active=false where id=a;
+ perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+ perform public.update_xendit_refund((op->>'id')::uuid,jsonb_build_object('status','SUCCEEDED','refund_id','re-retry-success','payment_id','py-retry','amount_centavos',1000,'currency','PHP','reference_id',op->>'reference_id'));
+ if not exists(select 1 from public.refunds where payment_id=pay and created_by=a) then raise exception 'Inactive original operator prevented settlement'; end if;
+end $test$;
+rollback;

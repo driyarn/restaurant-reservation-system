@@ -53,7 +53,7 @@ test('failed durable acknowledgements never report successful cleanup',async()=>
  const f=fixture({finishError:true});await assert.rejects(runAccountLifecycle({...f,appUrl:'https://restaurant.example'}),/database/i);
 });
 test('notification templates explain grace/recovery and final deletion without including credentials',()=>{
- const first=lifecycleMessage({kind:'deactivated',delete_after:'2026-12-17T00:00:00Z'},'https://restaurant.example');assert.match(first.text,/30.day|recovery|restore/i);assert.match(first.text,/#\/restore/);
+ const first=lifecycleMessage({kind:'deactivated',delete_after:'2026-12-17T00:00:00Z'},'https://restaurant.example');assert.match(first.text,/30.day|recovery|restore/i);assert.match(first.text,/#\/signin/);assert.doesNotMatch(first.text,/#\/restore/);
  const last=lifecycleMessage({kind:'deleted'},'https://restaurant.example');assert.match(last.text,/permanently/i);assert.doesNotMatch(last.text,/#\/restore/);assert.throws(()=>lifecycleMessage({kind:'unknown'},'https://restaurant.example'));
 });
 test('SMTP uses TLS, bounded timeouts, no insecure certificate bypass, and no file or URL attachments',()=>{
