@@ -24,12 +24,18 @@ An unresolved payment attempt does not extend inventory occupancy. Availability 
 
 ## Refunds
 
-This app records **money already returned**; it never sends a refund automatically. Staff can record cash returns. Admin and Super Admin can record a completed online refund after server retrieval verifies its provider ID, original payment, amount, currency and succeeded status. SQL preserves attribution, reason, idempotency, policy entitlement and cumulative refund caps.
+For a cancelled booking, a customer requests a refund and Admin/Super Admin reviews and approves its amount. In the booking receipt, select **Process Xendit refund**, review the amount and original receipt, check the authorization box, then confirm. The server uses the saved original payment ID; no provider ID needs to be typed. Approval alone never transfers money. Staff cannot initiate online refunds.
+
+The attempt appears as Processing, Needs verification, Refund succeeded or Refund failed. **Check status** retrieves the existing attempt without creating another refund. The daily authenticated scheduler also checks a bounded number of outstanding attempts. Only a verified SUCCEEDED result records money returned, updates Accounting and fulfills the approved request when its amount is met. Unknown outcomes reserve the amount and must be checked rather than blindly retried. A verified FAILED attempt permits a fresh attempt. Database checks enforce approval, original payment ownership, policy entitlement and cumulative refund caps across receipts and manual returns.
+
+**Record confirmed refund** remains available for refunds already completed outside this workflow. Staff can record cash returns; Admin and Super Admin can record online returns only after server retrieval verifies their provider reference, payment, amount, currency and succeeded status. Unresolved processing attempts reserve money against both paths.
 
 Xendit uses `GET /v3/refunds/{refund_id}`, version `2024-11-11`, a `rfd-…` reference and `SUCCEEDED`. Legacy Xendit refund IDs are not supported by this V3 endpoint. The original receipt remains intact.
 
+The server creates refunds using `POST /v3/refunds`, lists them with `GET /v3/refunds?payment_id=py-…`, and verifies the matching reference by retrieval. All use API version `2024-11-11` and server-only credentials. Refund processing needs the Xendit secret key and administrator database connection, independently of checkout availability. Eligibility and supported refund timing depend on Xendit and the payment channel.
+
 ## Official references and verification limits
 
-Checked November 11, 2026: [create session](https://docs.xendit.co/apidocs/create-session), [retrieve session](https://docs.xendit.co/apidocs/get-session), [session webhooks](https://docs.xendit.co/apidocs/webhook-notification-sent-defined-webhook-url-updates-payment-session), [webhook handling](https://docs.xendit.co/docs/handling-webhooks), [retrieve payment](https://docs.xendit.co/apidocs/get-payment), [retrieve refund](https://docs.xendit.co/apidocs/get-a-refund).
+Refund create/list contract checked November 18, 2026: [create refund](https://docs.xendit.co/apidocs/create-a-refund), [list refunds](https://docs.xendit.co/apidocs/list-refunds-for-a-payment). Checkout references checked November 11, 2026: [create session](https://docs.xendit.co/apidocs/create-session), [retrieve session](https://docs.xendit.co/apidocs/get-session), [session webhooks](https://docs.xendit.co/apidocs/webhook-notification-sent-defined-webhook-url-updates-payment-session), [webhook handling](https://docs.xendit.co/docs/handling-webhooks), [retrieve payment](https://docs.xendit.co/apidocs/get-payment), [retrieve refund](https://docs.xendit.co/apidocs/get-a-refund).
 
 Automated HTTP/provider fixtures and isolated PostgreSQL tests exercise the contract without remote provider actions. Browser fixtures verify fee, hold, reconciliation and refund presentation. Real Xendit checkout, refund retrieval and callback delivery need a separate integration check with a configured test account and reachable HTTPS webhook. No live migration is applied by these tests.

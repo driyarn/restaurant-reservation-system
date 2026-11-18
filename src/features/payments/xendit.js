@@ -18,14 +18,14 @@ export function checkoutUrl(value) {
 /** Server-only adapter. A local database claim, not an undocumented provider
  * idempotency header, prevents multiple POSTs after uncertain creation. */
 export function createXendit({secretKey,baseUrl,fetchImpl=fetch}={}) {
- async function request(path,{body,version,refund=false}={}) {
+ async function request(path,{body,version,refund=false,array=false}={}) {
   if(!secretKey)throw refund?refundFailure(401):unavailable();
   let res;
   try {
    res=await fetchImpl(`https://api.xendit.co${path}`,{method:body?'POST':'GET',headers:{Authorization:`Basic ${Buffer.from(`${secretKey}:`).toString('base64')}`,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{}),...(version?{'api-version':'2024-11-11'}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(15000),redirect:'error'});
   }catch{throw refund?refundFailure():unavailable();}
   if(!res.ok)throw refund?refundFailure(res.status):unavailable();
-  try {const json=await res.json();if(!json||typeof json!=='object'||Array.isArray(json))throw unavailable();return json;}
+  try {const json=await res.json();if(!json||typeof json!=='object'||(array?!Array.isArray(json):Array.isArray(json)))throw unavailable();return json;}
   catch{throw refund?refundFailure():unavailable();}
  }
  function validId(id,prefix){if(typeof id!=='string'||!identifier.test(id)||!id.startsWith(prefix))throw new AppError(400,'INVALID_PAYMENT_INPUT','Invalid provider reference.');}
@@ -41,6 +41,12 @@ export function createXendit({secretKey,baseUrl,fetchImpl=fetch}={}) {
   },
   async retrieveCheckout(id){validId(id,'ps-');return request(`/sessions/${id}`);},
   async retrievePayment(id){validId(id,'py-');return request(`/v3/payments/${id}`,{version:true});},
+  async createRefund({paymentId,amountCentavos,referenceId}={}) {
+   validId(paymentId,'py-');
+   if(!Number.isSafeInteger(amountCentavos)||amountCentavos<1||!identifier.test(referenceId||'')||referenceId.length>64)throw new AppError(400,'INVALID_PAYMENT_INPUT','A valid refund amount and reference are required.');
+   return request('/v3/refunds',{version:true,refund:true,body:{payment_id:paymentId,amount:amountCentavos/100,reason:'REQUESTED_BY_CUSTOMER',reference_id:referenceId}});
+  },
+  async listRefunds(paymentId){validId(paymentId,'py-');return request(`/v3/refunds?payment_id=${encodeURIComponent(paymentId)}`,{version:true,refund:true,array:true});},
   async retrieveRefund(id){validId(id,'rfd-');return request(`/v3/refunds/${id}`,{version:true,refund:true});},
  };
 }
