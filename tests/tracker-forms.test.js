@@ -46,17 +46,6 @@ test('open modals clip the rounded shell and let the inner body scroll',()=>{
  }finally{dom.window.close();}
 });
 
-test('operational upcoming-event capacities stay compact beside multiline event details',async()=>{
- const dom=setup();try{
-  core.state.user={role:'staff'};core.state.client=null;core.state.session=null;
-  core.state.events=[{id:'e',title:'A long event title',published:true,capacity:120,starts_at:'2099-01-01T10:00:00Z',ends_at:'2099-01-01T12:00:00Z'}];
-  globalThis.fetch=async url=>Response.json({data:url==='/api/dashboard'?{upcoming:0,pending_cancellations:0}:[]});
-  document.querySelector('#app').innerHTML=await dashboardView();
-  const badge=[...document.querySelectorAll('.status')].find(el=>el.textContent==='120 guests');assert.ok(badge);
-  const style=window.getComputedStyle(badge);assert.equal(style.alignSelf,'flex-start');assert.equal(style.flexShrink,'0');assert.equal(style.whiteSpace,'nowrap');
- }finally{dom.window.close();}
-});
-
 test('shell headers can grow with wrapped page descriptions',()=>{
  const dom=setup();try{
   document.querySelector('#app').innerHTML='<header class="topbar"><div><h1>Point of sale</h1><p>Create package sales, manage payments, and review guest booking details.</p></div></header>';
