@@ -45,7 +45,7 @@ function rowsView(rows) {
 function summary({ total, counts = {} }) {
   const count = value => Number.isFinite(Number(value)) && Number(value) >= 0 ? Math.floor(Number(value)) : 0;
   const activities = count(total);
-  const roles = (superAdmin() ? ['super_admin', 'admin', 'staff'] : ['staff']).map(role => {
+  const roles = (superAdmin() ? ['super_admin', 'admin', 'staff'] : ['admin', 'staff']).map(role => {
     const value = count(counts[role]);
     const share = activities ? Math.min(100, value / activities * 100) : 0;
     return { role, value, share, percent: Number(share.toFixed(1)) };
@@ -87,7 +87,7 @@ export async function auditView() {
         </label>
         <div class="audit-options">
           <select class="form-select" name="role" aria-label="Actor role"><option value="">All roles</option>
-            ${superAdmin() ? '<option value="super_admin">Super Admin</option><option value="admin">Admin</option>' : ''}<option value="staff">Staff</option>
+            ${superAdmin() ? '<option value="super_admin">Super Admin</option>' : ''}<option value="admin">Admin</option><option value="staff">Staff</option>
           </select>
           <select class="form-select" name="module" aria-label="Module"><option value="">All modules</option>
             ${Object.entries(modules).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}
