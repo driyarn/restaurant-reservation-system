@@ -17,16 +17,28 @@ export function checkoutUrl(value) {
 }
 /** Server-only adapter. A local database claim, not an undocumented provider
  * idempotency header, prevents multiple POSTs after uncertain creation. */
-export function createXendit({secretKey,baseUrl,fetchImpl=fetch}={}) {
+export function createXendit({secretKey,baseUrl,fetchImpl=fetch,diagnosticLogger=entry=>console.warn(JSON.stringify(entry))}={}) {
+ const knownErrors=new Set(['DATA_NOT_FOUND','NOT_FOUND','API_ENDPOINT_NOT_FOUND','ROUTE_NOT_FOUND','INVALID_API_KEY','UNAUTHORIZED','FORBIDDEN','INVALID_VALUE_ERROR','API_VALIDATION_ERROR','REFUND_NOT_SUPPORTED','PARTIAL_REFUND_NOT_SUPPORTED','INELIGIBLE_TRANSACTION_STATUS','INVALID_MERCHANT_SETTINGS','INSUFFICIENT_BALANCE','DUPLICATE_ERROR','RATE_LIMIT_EXCEEDED','SERVER_ERROR']);
+ async function report(path,body,res,failure){
+  let code='UNKNOWN';
+  if(failure==='http_error'&&res?.body){
+   const reader=res.body.getReader();let bytes=0;const chunks=[];
+   try{while(true){const part=await reader.read();if(part.done)break;bytes+=part.value.length;if(bytes>8192){await reader.cancel();break;}chunks.push(part.value);}if(bytes<=8192){const data=JSON.parse(Buffer.concat(chunks).toString('utf8'));if(knownErrors.has(data?.error_code))code=data.error_code;}}catch{}finally{reader.releaseLock();}
+  }
+  const raw=res?.headers?.get('request-id')||res?.headers?.get('x-request-id');
+  const requestId=typeof raw==='string'&&/^[A-Za-z0-9:_-]{1,128}$/.test(raw)&&raw!==secretKey&&!raw.includes('xnd_')?raw:null;
+  const operation=path.startsWith('/v3/refunds?')?'list_refunds':body?'create_refund':'retrieve_refund';
+  try{diagnosticLogger({event:'xendit_refund_diagnostic',operation,method:body?'POST':'GET',http_status:res?.status??null,provider_error_code:code,request_id:requestId,failure});}catch{}
+ }
  async function request(path,{body,version,refund=false,array=false}={}) {
   if(!secretKey)throw refund?refundFailure(401):unavailable();
   let res;
   try {
    res=await fetchImpl(`https://api.xendit.co${path}`,{method:body?'POST':'GET',headers:{Authorization:`Basic ${Buffer.from(`${secretKey}:`).toString('base64')}`,Accept:'application/json',...(body?{'Content-Type':'application/json'}:{}),...(version?{'api-version':'2024-11-11'}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(15000),redirect:'error'});
-  }catch{throw refund?refundFailure():unavailable();}
-  if(!res.ok)throw refund?refundFailure(res.status):unavailable();
+  }catch{if(refund)await report(path,body,null,'network_error');throw refund?refundFailure():unavailable();}
+  if(!res.ok){if(refund)await report(path,body,res,'http_error');throw refund?refundFailure(res.status):unavailable();}
   try {const json=await res.json();if(!json||typeof json!=='object'||(array?!Array.isArray(json):Array.isArray(json)))throw unavailable();return json;}
-  catch{throw refund?refundFailure():unavailable();}
+  catch{if(refund)await report(path,body,res,'invalid_response');throw refund?refundFailure():unavailable();}
  }
  function validId(id,prefix){if(typeof id!=='string'||!identifier.test(id)||!id.startsWith(prefix))throw new AppError(400,'INVALID_PAYMENT_INPUT','Invalid provider reference.');}
  return {
