@@ -18,7 +18,7 @@ function setup(t,{code='ACCOUNT_RESTORE_AVAILABLE',wrongPassword=false,restoreFa
 }
 test('sign in removes the separate restore option and adds unchecked remember and required agreement in the requested positions',t=>{
  const f=setup(t);assert.equal(document.querySelector('a[href="#/restore"]'),null);const remember=f.form.elements.remember,agreement=f.form.elements.agreement;assert.ok(remember);assert.equal(remember.type,'checkbox');assert.equal(remember.checked,false);assert.equal(remember.required,false);assert.ok(agreement);assert.equal(agreement.required,true);agreement.checked=false;
- const inputs=[...f.form.querySelectorAll('input,button[type="submit"]')];assert.ok(inputs.indexOf(remember)>inputs.indexOf(f.form.elements.password));assert.ok(inputs.indexOf(agreement)>inputs.indexOf(f.form.querySelector('[type="submit"]')));assert.ok(f.form.querySelector('a[href="#/terms"]'));assert.ok(f.form.querySelector('a[href="#/privacy"]'));
+ const inputs=[...f.form.querySelectorAll('input,button[type="submit"]')];assert.ok(inputs.indexOf(remember)>inputs.indexOf(f.form.elements.password));assert.ok(inputs.indexOf(agreement)>inputs.indexOf(remember));assert.ok(inputs.indexOf(agreement)<inputs.indexOf(f.form.querySelector('[type="submit"]')));assert.ok(f.form.querySelector('a[href="#/terms"]'));assert.ok(f.form.querySelector('a[href="#/privacy"]'));
 });
 test('agreement is required before password authentication',async t=>{const f=setup(t);assert.ok(f.form.elements.agreement);f.form.elements.agreement.checked=false;await f.login();assert.equal(f.calls.length,0);});
 test('eligible login signs out the inactive session and asks before changing the account',async t=>{
