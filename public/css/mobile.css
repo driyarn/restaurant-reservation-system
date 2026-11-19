@@ -65,13 +65,22 @@
  .settings-controls .btn{width:100%}
 }
 
-/* Keep mobile reservation actions together above the full-width page heading. */
+/* Keep the heading between the menu and compact actions on one mobile row. */
 @media screen and (max-width:800px){
- .topbar.reservation-header{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;gap:8px 12px}
- .topbar.reservation-header>div:first-child{display:contents!important}
- .topbar.reservation-header>div:first-child>.menu-toggle{grid-column:1;grid-row:1;width:44px;min-height:44px}
- .topbar.reservation-header>div:first-child>div{grid-column:1 / -1;grid-row:2;min-width:0;max-width:100%}
- .topbar.reservation-header>.tools{grid-column:2;grid-row:1;align-self:start;justify-self:end;display:flex;align-items:center;flex-wrap:nowrap;width:max-content;max-width:100%;gap:8px}
- .topbar.reservation-header .tools .btn{flex:0 0 auto;width:auto;min-height:44px;height:44px;max-width:none;padding:8px 10px;font-size:12px;line-height:1.25;white-space:nowrap}
- .topbar.reservation-header .announcement-notifications>summary{width:44px;height:44px}
+ .topbar:is(.reservation-header,.welcome-header){display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px}
+ .topbar:is(.reservation-header,.welcome-header)>div:first-child{display:contents!important}
+ .topbar:is(.reservation-header,.welcome-header)>div:first-child>.menu-toggle{grid-column:1;grid-row:1;width:44px;min-height:44px}
+ .topbar:is(.reservation-header,.welcome-header)>div:first-child>div{grid-column:2;grid-row:1;min-width:0;max-width:100%}
+ .topbar:is(.reservation-header,.welcome-header)>.tools{grid-column:3;grid-row:1;align-self:center;justify-self:end;display:flex;align-items:center;flex-wrap:nowrap;width:max-content;max-width:100%;gap:8px}
+ .topbar:is(.reservation-header,.welcome-header) .tools .btn{flex:0 0 auto;width:auto;min-height:44px;height:44px;max-width:none;padding:8px 10px;font-size:12px;line-height:1.25;white-space:nowrap}
+ .topbar:is(.reservation-header,.welcome-header) .announcement-notifications>summary{width:44px;height:44px}
+ .topbar.welcome-header .welcome{font-size:clamp(16px,4.5vw,24px);line-height:1.25}
+ .topbar.reservation-header h1,.topbar.reservation-header .welcome{font-size:clamp(14px,3.5vw,24px);line-height:1.25}
+ .topbar.reservation-header:not(.welcome-header){grid-template-columns:44px minmax(0,1fr)}
+ .topbar.reservation-header:not(.welcome-header)>div:first-child>div{grid-column:1 / -1;grid-row:2}
+ .topbar.reservation-header:not(.welcome-header)>.tools{grid-column:2}
+ .topbar.reservation-header:not(.welcome-header) h1{font-size:25px}
+}
+@media screen and (max-width:500px){
+ .topbar.welcome-header>div:first-child>div>p{display:none}
 }
