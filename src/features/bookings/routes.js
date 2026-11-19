@@ -4,22 +4,18 @@ import { ADMIN_ROLES,OPERATIONAL_ROLES,requireRole } from '../../middleware/auth
 import { AppError,unwrap } from '../../lib/errors.js';
 import { command,readCommand } from '../../lib/commands.js';
 import { bookingSchema,bookingPatch,bookingKind,quoteSchema } from './schemas.js';
-const select='*,packages(*),events(*),resources(*),profiles!bookings_customer_id_fkey(id,display_name,phone),payments(*,refunds(*)),cancellation_requests!cancellation_requests_booking_id_fkey(*),refund_requests(*)';
-export function bookingTotals(booking) {
-  const paid=(booking.payments||[]).filter(p=>p.status==='paid'&&!p.reconciliation_required).reduce((s,p)=>s+p.amount_centavos-(p.refunds||[]).reduce((n,r)=>n+r.amount_centavos,0),0);
-  return {...booking,paid_centavos:paid,outstanding_centavos:Math.max(0,booking.total_centavos-paid)};
-}
+import {bookingTotals,createBookingLookup} from './lookup.js';
+import {bookingSelection,scopedBookingReader} from './reader.js';
+export {bookingTotals} from './lookup.js';
 export async function findBooking(req,id,extras='') {
-  const row=unwrap(await req.db.from('bookings').select(select+extras).eq('id',id).maybeSingle());
-  if(!row)throw new AppError(404,'NOT_FOUND','This booking is not available.');
-  return bookingTotals(row);
+  return createBookingLookup({readBooking:scopedBookingReader(req.db)})(id,extras);
 }
 export function bookingRoutes() {
   const r=Router();
   r.get('/dashboard',async(req,res)=>res.json({data:await readCommand(req,'summary',req.query.kind?{kind:parse(bookingKind,req.query.kind)}:{})}));
   r.get('/bookings',async(req,res)=>{
     const {limit,offset}=paging(req.query);
-    let q=req.db.from('bookings').select(select,{count:'exact'}).order('created_at',{ascending:false}).range(offset,offset+limit-1);
+    let q=req.db.from('bookings').select(bookingSelection,{count:'exact'}).order('created_at',{ascending:false}).range(offset,offset+limit-1);
     if(req.actor.role==='customer')q=q.eq('customer_id',req.actor.id);
     if(req.query.status)q=q.eq('status',parse(z.enum(['pending','confirmed','completed','cancelled']),req.query.status));
     if(req.query.kind)q=q.eq('kind',parse(bookingKind,req.query.kind));

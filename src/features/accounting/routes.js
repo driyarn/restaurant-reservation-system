@@ -4,22 +4,19 @@ import { ADMIN_ROLES,requireRole } from '../../middleware/auth.js';
 import { AppError,unwrap } from '../../lib/errors.js';
 import { readCommand } from '../../lib/commands.js';
 import { buildReport,reportFilters } from './report.js';
-import { csv } from './csv.js';
-import { transactionColumns, transactionsWorkbook } from './workbook.js';
+import { accountingSerializers } from './serializers.js';
 const expense=z.object({event_id:uuid.nullable().optional(),package_id:uuid.nullable().optional(),category:text(100),description:text(1000),amount_centavos:amount,incurred_on:z.iso.date()}).strict();
-export function accountingRoutes() {
+export function accountingRoutes({serializers=accountingSerializers}={}) {
   const r=Router();r.use(['/accounting','/expenses'],requireRole(...ADMIN_ROLES));
   async function report(req) {return buildReport(await readCommand(req,'accounting',reportFilters(req.query)));}
   r.get('/accounting',async(req,res)=>res.json({data:await report(req)}));
   r.get('/accounting/export',async(req,res)=>{
-    const format=parse(z.enum(['csv','xlsx']).default('csv'),req.query.format);
+    const format=parse(z.enum(Object.keys(serializers)).default('csv'),req.query.format);
     const data=await report(req);
     res.set('Cache-Control','private, no-store');
-    if(format==='xlsx'){
-      const workbook=await transactionsWorkbook(data.transactions);
-      return res.attachment('all-transactions.xlsx').send(workbook);
-    }
-    res.set('Content-Disposition','attachment; filename="package-transactions.csv"').type('text/csv').send(csv(data.transactions,transactionColumns));
+    const serializer=serializers[format];
+    res.attachment(serializer.filename).type(serializer.contentType)
+      .send(await serializer.serialize(data.transactions));
   });
   r.get('/expenses',async(req,res)=>{
     const {limit,offset}=paging(req.query);
