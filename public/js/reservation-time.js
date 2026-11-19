@@ -16,5 +16,24 @@ export function bindReservationTime(form,initial){
  time.options[0].disabled=true;time.options[0].hidden=true;
  if(legacy){const note=document.createElement('p');note.className='form-text';const hour=Number(originalTime.slice(0,2));note.textContent=`Existing time ${hour%12||12}:${originalTime.slice(3)} ${hour>=12?'PM':'AM'} is preserved unless you choose a new date or time.`;holder.append(note);}
  const sync=()=>{time.required=true;input.value=day.value&&time.value?`${day.value}T${time.value}`:'';input.dispatchEvent(new input.ownerDocument.defaultView.Event('input',{bubbles:true}));};
- day.addEventListener('change',sync);time.addEventListener('change',sync);
+ const refresh=()=>{
+  const now=Date.now();
+  const today=localDate(new Date(now)).slice(0,10);
+  day.min=[input.min.slice(0,10),today].sort().at(-1);
+  const minimum=input.min?Date.parse(`${input.min}:00+08:00`):0;
+  for(const option of time.options){
+   if(!option.value)continue;
+   const start=day.value?Date.parse(`${day.value}T${option.value}:00+08:00`):NaN;
+   option.disabled=Number.isFinite(start)&&(start<now||start<minimum);
+  }
+  const preserved=initial.id&&day.value===original.slice(0,10)&&time.value===originalTime;
+  if(time.value&&time.selectedOptions[0]?.disabled&&!preserved){time.value='';sync();}
+ };
+ day.addEventListener('change',()=>{refresh();sync();});
+ time.addEventListener('change',()=>{refresh();sync();});
+ time.addEventListener('focus',refresh);
+ time.addEventListener('pointerdown',refresh);
+ time.addEventListener('keydown',refresh);
+ form.addEventListener('submit',refresh,true);
+ refresh();
 }

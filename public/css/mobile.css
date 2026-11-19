@@ -1,0 +1,77 @@
+/* Shared small-screen refinements; tables and charts retain local scrolling. */
+@media screen and (max-width:800px){
+ .content,.panel,.panel-body,.offer-card,.stat-card,.toolbar>*,.section-heading>*,.panel-header>*,.topbar>*,.chart,.settings-controls>*{min-width:0}
+ .content,.dialog-body{overflow-wrap:anywhere}
+ .form-control,.form-select,.auth-form .form-control,.contact-message .form-control{font-size:16px;min-height:44px;max-width:100%}
+ .btn,.tabs button,.menu-toggle,.public-toggle,.announcement-bell{min-height:44px}
+ .btn-close{min-width:44px;min-height:44px;box-sizing:border-box;flex-shrink:0}
+ .password-toggle{width:44px;height:44px}
+ .topbar{flex-wrap:wrap;gap:12px}
+ .topbar .tools{flex-wrap:wrap;max-width:100%}
+ .topbar h1,.section-heading h2,.panel-header h3{overflow-wrap:anywhere}
+ .section-heading,.panel-header,.settings-controls{flex-wrap:wrap;gap:12px}
+ .section-heading>div,.panel-header>div{max-width:100%}
+ .toolbar>div,.toolbar>label{flex:1 1 180px;max-width:100%}
+ .toolbar .form-control,.toolbar .form-select{width:100%;min-width:0;max-width:none}
+ .stats-grid,.cards-grid,.charts-grid,.profile-grid,.reserve-layout,.pos-layout,.promotion-grid,.settings-general,.settings-images{min-width:0}
+ .stat-card strong{overflow-wrap:anywhere}
+ .table-responsive{max-width:100%;overscroll-behavior-x:contain}
+ .table th,.table td{padding:12px 10px}
+ .tabs{scrollbar-width:thin;overscroll-behavior-x:contain}
+ .dialog-header{padding:14px 16px;gap:10px}
+ .dialog-header h2{font-size:24px;overflow-wrap:anywhere}
+ .dialog-body{padding:16px}
+ .receipt-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
+ .receipt-actions .btn{margin:0;width:100%}
+ .contact-close{min-width:44px;min-height:44px;display:grid;place-items:center}
+ .contact-detail address,.contact-detail a{overflow-wrap:anywhere}
+ .notifications{right:12px;bottom:12px;max-width:calc(100vw - 24px)}
+}
+@media screen and (max-width:500px){
+ .content{padding:18px 12px}
+ .topbar{padding:12px}
+ .topbar>div:first-child{max-width:100%;flex:1 1 100%;gap:12px!important}
+ .topbar .tools{width:100%;justify-content:flex-end;gap:8px}
+ .topbar .tools:empty{display:none}
+ .topbar .tools .btn{max-width:none;flex:1}
+ .topbar .form-control{width:100%;max-width:none}
+ #content-quick-search{width:100%;min-width:0;max-width:none;flex:1}
+ .section-heading .btn{flex:1 1 auto}
+ .panel-header,.panel-body{padding:16px}
+ .toolbar{padding:14px;gap:10px}
+ .toolbar>div,.toolbar>label{flex-basis:100%}
+ .toolbar>.btn{flex:1 1 auto}
+ .auth-form{padding:24px 18px}
+ .auth-form h1{font-size:42px}
+ .auth-form .form-label,.contact-message .form-label{font-size:16px;line-height:1.4}
+ .auth-form .subtitle,.contact-intro{font-size:17px}
+ .contact-intro{text-align:left}
+ .home-hero{display:block;padding:42px 16px 24px;min-height:calc(100svh - var(--public-header-height))}
+ .home-copy{width:100%;text-align:center}
+ .home-copy h1{font-size:42px}
+ .home-copy h1 span{font-size:28px;white-space:normal}
+ .home-book{width:100%;max-width:300px}
+ .features{position:static;width:100%;margin-top:32px;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+ .features strong{font-size:10px}
+ .features p{font-size:11px;line-height:1.4}
+ .quiet-card,.ticket-details{min-width:0}
+ .ticket-details .btn{width:100%}
+ .dialog-body .d-flex{max-width:100%;flex-wrap:wrap}
+ .dialog-body .btn{max-width:100%}
+}
+@media screen and (max-width:360px){
+ .stats-grid{grid-template-columns:1fr}
+ .pos-products{grid-template-columns:1fr}
+ .settings-controls .btn{width:100%}
+}
+
+/* Keep mobile reservation actions together above the full-width page heading. */
+@media screen and (max-width:800px){
+ .topbar.reservation-header{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:start;gap:8px 12px}
+ .topbar.reservation-header>div:first-child{display:contents!important}
+ .topbar.reservation-header>div:first-child>.menu-toggle{grid-column:1;grid-row:1;width:44px;min-height:44px}
+ .topbar.reservation-header>div:first-child>div{grid-column:1 / -1;grid-row:2;min-width:0;max-width:100%}
+ .topbar.reservation-header>.tools{grid-column:2;grid-row:1;align-self:start;justify-self:end;display:flex;align-items:center;flex-wrap:nowrap;width:max-content;max-width:100%;gap:8px}
+ .topbar.reservation-header .tools .btn{flex:0 0 auto;width:auto;min-height:44px;height:44px;max-width:none;padding:8px 10px;font-size:12px;line-height:1.25;white-space:nowrap}
+ .topbar.reservation-header .announcement-notifications>summary{width:44px;height:44px}
+}
