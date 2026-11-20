@@ -1,5 +1,11 @@
 const drafts = new Map();
 
+export function clearAuthDraft(route, {preserveRemembered=false}={}) {
+ const draft = drafts.get(route);
+ if (preserveRemembered && draft?.remember) return;
+ drafts.delete(route);
+}
+
 export function enhanceAuthDocument(document, route) {
  const form = document.querySelector('#auth-form');
  if (!form || form.dataset.authEnhanced === route) return;
@@ -46,7 +52,7 @@ export function installAuthFormEnhancements(document) {
  const apply = () => {
   const hash = document.defaultView?.location?.hash ?? globalThis.location?.hash ?? '';
   const route = hash.split('?')[0].slice(1) || '/';
-  if (['/signin','/signup'].includes(route)) enhanceAuthDocument(document, route);
+  if (['/signin','/signup','/forgot','/reset','/verify'].includes(route)) enhanceAuthDocument(document, route);
  };
  const Observer = document.defaultView?.MutationObserver || globalThis.MutationObserver;
  if (Observer) new Observer(() => { apply(); enhancePolicyBack(document, document.defaultView?.location?.hash ?? ''); }).observe(document.body, {childList:true, subtree:true});

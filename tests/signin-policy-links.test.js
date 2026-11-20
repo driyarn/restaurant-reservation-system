@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 import {authView} from '../public/js/views/public.js';
-import {enhanceAuthDocument,enhancePolicyBack} from '../public/js/auth-form-enhancements.js';
+import {enhanceAuthDocument,enhancePolicyBack,clearAuthDraft} from '../public/js/auth-form-enhancements.js';
 import {infoView} from '../public/js/views/public.js';
 
 test('sign up places the required agreement above the submit controls',()=>{
@@ -63,6 +63,33 @@ test('policy Back returns to the sign-up form that opened it',()=>{
  try{
   enhancePolicyBack(dom.window.document,'#/terms?from=/signup');
   assert.equal(dom.window.document.querySelector('.privacy-copy a').getAttribute('href'),'#/signup');
+ }finally{dom.window.close();}
+});
+
+test('sign-in draft clears on sign-out unless Remember Me was selected',()=>{
+ const dom=new JSDOM(authView('/signin'));
+ try{
+  const form=dom.window.document.querySelector('#auth-form');
+  enhanceAuthDocument(dom.window.document,'/signin');
+  form.elements.email.value='customer@example.com';form.elements.password.value='secret';
+  form.elements.email.dispatchEvent(new dom.window.Event('input',{bubbles:true}));
+  clearAuthDraft('/signin',{preserveRemembered:true});
+  const fresh=new JSDOM(authView('/signin'));enhanceAuthDocument(fresh.window.document,'/signin');
+  assert.equal(fresh.window.document.querySelector('[name="email"]').value,'');
+  assert.equal(fresh.window.document.querySelector('[name="password"]').value,'');fresh.window.close();
+ }finally{dom.window.close();}
+});
+
+test('remembered sign-in draft survives sign-out',()=>{
+ const dom=new JSDOM(authView('/signin'));
+ try{
+  const form=dom.window.document.querySelector('#auth-form');enhanceAuthDocument(dom.window.document,'/signin');
+  form.elements.email.value='customer@example.com';form.elements.password.value='secret';form.elements.remember.checked=true;
+  form.elements.remember.dispatchEvent(new dom.window.Event('change',{bubbles:true}));
+  clearAuthDraft('/signin',{preserveRemembered:true});
+  const fresh=new JSDOM(authView('/signin'));enhanceAuthDocument(fresh.window.document,'/signin');
+  assert.equal(fresh.window.document.querySelector('[name="email"]').value,'customer@example.com');
+  assert.equal(fresh.window.document.querySelector('[name="password"]').value,'secret');fresh.window.close();
  }finally{dom.window.close();}
 });
 
