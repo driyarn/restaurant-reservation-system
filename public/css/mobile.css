@@ -140,6 +140,7 @@
  .password-toggle{width:36px;height:32px;right:4px}
 
 .reservation-status-chips,.reservation-filter-button{display:none}
+.ticket-count{display:none}
 
 @media screen and (max-width:500px){
  .reservation-stats{display:none}
@@ -160,5 +161,5 @@
  .ticket-stats{display:none}
  .ticket-filter-tabs{display:flex;width:100%;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin;overscroll-behavior-x:contain}
  .ticket-filter-tabs button{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:0 0 auto;min-height:38px;padding:7px 10px;font-size:12px;white-space:nowrap}
- .ticket-filter-tabs .ticket-count{background:rgba(11,79,66,.1)}
+ .ticket-filter-tabs .ticket-count{display:inline-flex;background:rgba(11,79,66,.1)}
 }
