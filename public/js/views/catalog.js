@@ -6,7 +6,21 @@ import {bookingForm} from './reservations.js';
 
 const packageImageSlots = ['seasonTasting', 'chefsTable', 'privateCelebration'];
 
+export async function availableUpcomingEvents(){
+  const availability=await api('/availability');
+  const availableIds=new Set((availability.events||[]).filter(e=>Number(e.available_guests)>0).map(e=>e.event_id));
+  const now=Date.now();
+  return state.events.filter(e=>e.published&&!e.archived&&new Date(e.starts_at).getTime()>now&&new Date(e.ends_at).getTime()>now&&availableIds.has(e.id))
+    .sort((a,b)=>new Date(a.starts_at)-new Date(b.starts_at));
+}
+
+export function upcomingEventCards(events,{limit=events.length}={}){
+  if(!events.length)return empty('No upcoming events','Our next events are being prepared. Check back soon.');
+  return events.slice(0,limit).map(e=>offerCard(e,{event:true})).join('')+(events.length<3?comingSoonCard():'');
+}
+
 export function packageImage(pkg, fallback = pkg?.image_url) {
+  if (pkg?.image_url?.startsWith('/api/package-images/')) return imgUrl(pkg.image_url);
   const slot = packageImageSlots.find(key => contentDefaults.images[key] === pkg?.image_url);
   return slot && state.content?.images?.[slot] !== contentDefaults.images[slot] && state.content?.images?.[slot]
     ? contentImage(slot) : fallback ? imgUrl(fallback) : '';
