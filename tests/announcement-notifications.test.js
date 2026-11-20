@@ -38,6 +38,19 @@ test('bell has an empty state and supports Escape and outside click; rebinding r
  }finally{document.querySelector('#root').replaceChildren();bindAnnouncementNotifications();globalThis.document=oldDocument;Object.assign(state,previous);dom.window.close();}
 });
 
+test('scrolling closes an open notification dropdown',async()=>{
+ const {announcementNotifications,bindAnnouncementNotifications}=await import('../public/js/announcement-notifications.js');
+ const previous={...state},oldDocument=globalThis.document;
+ const dom=new JSDOM('<div id="root"></div>');globalThis.document=dom.window.document;
+ try{
+  state.promotions=[];state.user={role:'customer'};state.session={access_token:'fixture'};
+  document.querySelector('#root').innerHTML=announcementNotifications();bindAnnouncementNotifications();
+  const details=document.querySelector('details');details.open=true;
+  dom.window.dispatchEvent(new dom.window.Event('scroll'));
+  assert.equal(details.open,false);
+ }finally{document.querySelector('#root').replaceChildren();bindAnnouncementNotifications();globalThis.document=oldDocument;Object.assign(state,previous);dom.window.close();}
+});
+
 test('notification controls still bind when a protected view fails to load',async()=>{
  const previous={...state},keys=['window','document','location','history','fetch'],globals=Object.fromEntries(keys.map(key=>[key,globalThis[key]]));
  const dom=new JSDOM('<div id="app"></div><dialog id="dialog"></dialog><div id="notifications"></div>',{url:'https://example.com/#/dashboard'});

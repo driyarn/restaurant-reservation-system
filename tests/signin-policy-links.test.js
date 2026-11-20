@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 import {authView} from '../public/js/views/public.js';
-import {enhanceAuthDocument} from '../public/js/auth-form-enhancements.js';
+import {enhanceAuthDocument,enhancePolicyBack} from '../public/js/auth-form-enhancements.js';
+import {infoView} from '../public/js/views/public.js';
 
 test('sign up places the required agreement above the submit controls',()=>{
  const dom=new JSDOM(authView('/signup'));
@@ -25,7 +26,7 @@ test('sign in keeps the policy links outside the form agreement',()=>{
   const form=document.querySelector('#auth-form');
   const remember=form.elements.remember.closest('div');
   assert.equal(form.elements.agreement,undefined);
-  assert.ok(document.querySelector('.auth-links.small a[href="#/terms"]'));
+  assert.equal(document.querySelector('.auth-links.small'),null);
   assert.ok(remember);
  }finally{dom.window.close();}
 });
@@ -36,8 +37,8 @@ test('sign in keeps policy links in the required agreement and removes the botto
   enhanceAuthDocument(dom.window.document,'/signin');
   const document=dom.window.document;
   assert.equal(document.querySelector('#signin-agreement'),null);
-  assert.equal(document.querySelectorAll('a[href="#/terms"]').length,1);
-  assert.equal(document.querySelectorAll('a[href="#/privacy"]').length,1);
+  assert.equal(document.querySelectorAll('a[href="#/terms"]').length,0);
+  assert.equal(document.querySelectorAll('a[href="#/privacy"]').length,0);
   assert.ok(document.querySelector('.auth-links a[href="#/signup"]'));
  }finally{dom.window.close();}
 });
@@ -57,14 +58,20 @@ test('sign-in fields survive the auth page being rendered again after policy nav
  }finally{dom.window.close();}
 });
 
-for(const route of ['/signup','/forgot','/reset','/verify']){
- test(`${route} retains its bottom Booking terms and Privacy links`,()=>{
+test('policy Back returns to the sign-up form that opened it',()=>{
+ const dom=new JSDOM(infoView('/terms'));
+ try{
+  enhancePolicyBack(dom.window.document,'#/terms?from=/signup');
+  assert.equal(dom.window.document.querySelector('.privacy-copy a').getAttribute('href'),'#/signup');
+ }finally{dom.window.close();}
+});
+
+ for(const route of ['/signup','/forgot','/reset','/verify']){
+ test(`${route} has no bottom policy links`,()=>{
   const dom=new JSDOM(authView(route));
   try{
-   const links=dom.window.document.querySelector('.auth-links.small');
-   assert.ok(links);
-   assert.equal(links.querySelector('a[href="#/terms"]').textContent,'Booking terms');
-   assert.equal(links.querySelector('a[href="#/privacy"]').textContent,'Privacy');
+   enhanceAuthDocument(dom.window.document,route);
+   assert.equal(dom.window.document.querySelector('.auth-links.small'),null);
   }finally{dom.window.close();}
  });
 }

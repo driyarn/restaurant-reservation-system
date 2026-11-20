@@ -16,6 +16,9 @@ export function bindAnnouncementNotifications(){
  const outside=event=>{if(!details.contains(event.target))details.open=false;};
  const escape=event=>{if(event.key==='Escape'&&details.open){details.open=false;summary.focus();}};
  const position=()=>{if(details.open)panel.style.top=summary.getBoundingClientRect().bottom+8+'px';};
+ const scrollClose=()=>{if(details.open)details.open=false;};
+ const view=document.defaultView||globalThis.window;
  document.addEventListener('click',outside);document.addEventListener('keydown',escape);details.addEventListener('toggle',position);
- cleanup=()=>{document.removeEventListener('click',outside);document.removeEventListener('keydown',escape);details.removeEventListener('toggle',position);};
+ view?.addEventListener('scroll',scrollClose,{passive:true});
+ cleanup=()=>{document.removeEventListener('click',outside);document.removeEventListener('keydown',escape);details.removeEventListener('toggle',position);view?.removeEventListener('scroll',scrollClose);};
 }
