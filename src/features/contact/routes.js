@@ -4,7 +4,7 @@ import {z,parse,text} from '../../middleware/validate.js';
 import {AppError} from '../../lib/errors.js';
 import {createLifecycleMailer} from '../lifecycle/email.js';
 
-const input=z.object({name:text(100).refine(v=>!/[\r\n]/.test(v)),email:z.email().max(254),subject:text(150).refine(v=>!/[\r\n]/.test(v)),message:text(2000)}).strict();
+const input=z.object({name:text(100).refine(v=>/^\p{L}[\p{L}\p{M}]*(?:[ '\u2019-]\p{L}[\p{L}\p{M}]*)*$/u.test(v.trim()),'Name may contain letters, spaces, apostrophes and hyphens only').refine(v=>!/[\r\n]/.test(v)),email:z.email().max(254),subject:text(150).refine(v=>!/[\r\n]/.test(v)),message:text(2000)}).strict();
 export function contactRoutes({config,sendMail=createLifecycleMailer(config)}){
  const router=Router();
  router.post('/contact',rateLimit({windowMs:15*60_000,limit:5,standardHeaders:'draft-8',legacyHeaders:false,message:{error:{code:'RATE_LIMIT',message:'Too many messages. Please try again later.'}}}),async(req,res)=>{

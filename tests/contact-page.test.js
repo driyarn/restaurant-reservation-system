@@ -18,8 +18,8 @@ test('Contact Us includes the Figma information, form and original icons without
 
 test('contact message validates inputs before submitting',async()=>{
  const {contactMessage}=await import('../public/js/views/contact.js');
- const values={name:' Alex & Taylor ',email:'alex@example.com',subject:' Event & registration? ',message:'A private celebration\nfor 12 guests.'};
- const data=contactMessage(values);assert.equal(data.subject,'Event & registration?');assert.equal(data.name,'Alex & Taylor');assert.equal(data.message,values.message);
+ const values={name:' Alex Taylor ',email:'alex@example.com',subject:' Event & registration? ',message:'A private celebration\nfor 12 guests.'};
+ const data=contactMessage(values);assert.equal(data.subject,'Event & registration?');assert.equal(data.name,'Alex Taylor');assert.equal(data.message,values.message);
  for(const name of Object.keys(values))assert.throws(()=>contactMessage({...values,[name]:' '}));
  assert.throws(()=>contactMessage({...values,email:'not an email'}));assert.throws(()=>contactMessage({...values,message:'a'.repeat(2001)}));
  assert.throws(()=>contactMessage({...values,subject:'Hello\r\nBcc: other@example.com'}));
@@ -40,3 +40,4 @@ test('contact SMTP failure retains the message and does not claim submission',as
  const {bindContact}=await import('../public/js/views/contact.js');const dom=new JSDOM('<div id="notifications"></div>'+infoView('/contact'),{url:'https://example.com/#/contact'});const keys=['window','document','FormData'];const previous=Object.fromEntries(keys.map(k=>[k,globalThis[k]]));Object.assign(globalThis,{window:dom.window,document:dom.window.document,FormData:dom.window.FormData});
  try{bindContact(async()=>{throw Error('Your message could not be submitted.');});const form=document.querySelector('#contact-form');for(const [key,value] of Object.entries({name:'Alex',email:'alex@example.com',subject:'Event',message:'A private celebration'}))form.elements[key].value=value;form.requestSubmit();await new Promise(r=>setImmediate(r));assert.equal(document.querySelector('#contact-status').textContent,'');assert.match(form.textContent,/could not be submitted/);assert.equal(form.elements.message.value,'A private celebration');}finally{Object.assign(globalThis,previous);dom.window.close();}
 });
+test('contact name rejects digits and special characters',async()=>{const {contactMessage}=await import('../public/js/views/contact.js');const base={name:'Alex',email:'alex@example.com',subject:'Event',message:'Hello'};assert.throws(()=>contactMessage({...base,name:'Alex123'}));assert.throws(()=>contactMessage({...base,name:'Alex!'}));assert.equal(contactMessage({...base,name:"Alex O'Neil"}).name,"Alex O'Neil");});

@@ -137,3 +137,4 @@
 @media screen and (max-width:500px){
  .topbar.welcome-header>div:first-child>div>p{display:none}
 }
+ .password-toggle{width:36px;height:32px;right:4px}
