@@ -7,4 +7,6 @@ test('mobile contact layout keeps details and form fields in compact two-column 
  assert.match(css,/\.contact-details,\.contact-fields\{grid-template-columns:1fr 1fr;gap:10px\}/);
  assert.match(css,/\.contact-delivery\{display:inline-block;vertical-align:middle/);
  assert.match(css,/\.contact-send \.btn\{width:auto;min-width:0/);
+ assert.match(css,/\.contact-detail>img\{width:26px;height:26px;object-fit:contain\}/);
+ assert.match(css,/\.contact-detail>a\[href\^="mailto:"]\{font-size:9px/);
 });
