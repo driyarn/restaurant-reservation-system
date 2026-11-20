@@ -1,16 +1,43 @@
-import { Router } from 'express';
+import { Router, raw } from 'express';
+import { randomUUID } from 'node:crypto';
+import { imageType, isDecodableImage, maxImageBytes } from '../../lib/images.js';
 import { z,parse,text,uuid,paging } from '../../middleware/validate.js';
-import { ADMIN_ROLES,requireRole } from '../../middleware/auth.js';
+import { ADMIN_ROLES,requireRole,authMiddleware } from '../../middleware/auth.js';
 import { AppError,unwrap } from '../../lib/errors.js';
 import { command } from '../../lib/commands.js';
 
-const localImage=z.string().max(250).regex(/^\/assets\/[A-Za-z0-9_.\/-]+$/).nullable().optional();
+const localImage=z.string().max(250).refine(value=>/^\/assets\/[A-Za-z0-9_.\/-]+$/.test(value)||value.startsWith('/api/package-images/')&&z.uuid().safeParse(value.slice('/api/package-images/'.length)).success,'Choose a package image.').nullable().optional();
 const packageSchema=z.object({title:text(150),description:z.string().trim().max(3000).default(''),inclusions:z.array(text(300)).max(30).default([]),image_url:localImage,full_price_centavos:z.number().int().min(0).max(100000000),included_guests:z.number().int().min(1).max(1000),duration_minutes:z.number().int().min(30).max(1440),published:z.boolean().default(false)}).strict();
 const resourceSchema=z.object({label:text(100),kind:z.enum(['table','private_room']),location:z.string().trim().max(150).default(''),capacity:z.number().int().min(1).max(1000),active:z.boolean().default(true)}).strict();
 const eventSchema=z.object({package_id:uuid,resource_id:uuid.nullable().optional(),title:text(150),venue:text(150),starts_at:z.iso.datetime({offset:true}),ends_at:z.iso.datetime({offset:true}),capacity:z.number().int().min(1).max(10000),admission_price_centavos:z.number().int().min(0).max(100000000).optional(),published:z.boolean().default(false)}).strict();
 const schemas={packages:packageSchema,resources:resourceSchema,events:eventSchema};
 export function catalogRoutes(clients) {
   const router=Router();
+  const bucket=()=>clients.admin.storage.from('website-content');
+  router.post('/packages/images',requireRole('super_admin'),raw({type:'image/*',limit:maxImageBytes}),async(req,res)=>{
+    const type=imageType(req.body);
+    if(!type||!req.is(type)||!await isDecodableImage(req.body,type))throw new AppError(415,'INVALID_IMAGE','Upload a valid JPEG, PNG, or WebP up to 8192 pixels per side and 16 Mi pixels total.');
+    if(!clients?.admin?.storage)throw new AppError(503,'CONTENT_UNAVAILABLE','Package image storage is unavailable.');
+    const id=randomUUID();
+    const result=await bucket().upload(`packages/${id}`,req.body,{contentType:type,upsert:false});
+    if(result.error)throw new AppError(503,'CONTENT_UNAVAILABLE','Package image storage is unavailable.');
+    res.status(201).json({data:{image_url:`/api/package-images/${id}`}});
+  });
+  router.get('/package-images/:id',(req,res,next)=>req.headers.authorization?authMiddleware(clients)(req,res,next):next(),async(req,res)=>{
+    const missing=()=>new AppError(404,'NOT_FOUND','This package image is unavailable.');
+    const {id}=req.params;
+    if(!z.uuid().safeParse(id).success||!clients?.admin?.storage)throw missing();
+    const db=req.db||clients?.anonymous;
+    if(!db)throw missing();
+    let q=db.from('packages').select('id').eq('image_url',`/api/package-images/${id}`);
+    if(req.actor?.role!=='super_admin')q=q.eq('published',true).eq('archived',false);
+    if(!unwrap(await q.limit(1).maybeSingle()))throw missing();
+    const {data,error}=await bucket().download(`packages/${id}`);
+    if(error||!data)throw missing();
+    const bytes=Buffer.from(await data.arrayBuffer());
+    const type=imageType(bytes);if(!type)throw missing();
+    res.type(type).send(bytes);
+  });
   for(const table of Object.keys(schemas)) {
     router.get(`/${table}`,async(req,res)=>{
       const db=req.db || clients?.anonymous;

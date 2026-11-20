@@ -3,6 +3,21 @@ import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 import {authView} from '../public/js/views/public.js';
 
+test('sign in places the required agreement between remember me and the submit controls',()=>{
+ const dom=new JSDOM(authView('/signin'));
+ try{
+  const document=dom.window.document;
+  const form=document.querySelector('#auth-form');
+  const remember=form.elements.remember.closest('div');
+  const agreement=form.elements.agreement.closest('div');
+  const error=form.querySelector('[data-form-error]');
+  const button=form.querySelector('button[type="submit"]');
+  assert.equal(remember.nextElementSibling,agreement,'agreement must follow Remember me');
+  assert.equal(agreement.nextElementSibling,error,'agreement must precede the submit error region');
+  assert.equal(error.nextElementSibling,button,'submit button must follow the error region');
+ }finally{dom.window.close();}
+});
+
 test('sign in keeps policy links in the required agreement and removes the bottom policy links',()=>{
  const dom=new JSDOM(authView('/signin'));
  try{

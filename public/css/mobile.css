@@ -3,11 +3,22 @@
  .content,.panel,.panel-body,.offer-card,.stat-card,.toolbar>*,.section-heading>*,.panel-header>*,.topbar>*,.chart,.settings-controls>*{min-width:0}
  .content,.dialog-body{overflow-wrap:anywhere}
  .form-control,.form-select,.auth-form .form-control,.contact-message .form-control{font-size:16px;min-height:44px;max-width:100%}
+ .form-control:not(textarea),.form-select{height:44px}
  .btn,.tabs button,.menu-toggle,.public-toggle,.announcement-bell{min-height:44px}
  .btn-close{min-width:44px;min-height:44px;box-sizing:border-box;flex-shrink:0}
  .password-toggle{width:44px;height:44px}
  .topbar{flex-wrap:wrap;gap:12px}
  .topbar .tools{flex-wrap:wrap;max-width:100%}
+ .topbar:not(.welcome-header):not(.reservation-header){display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px}
+ .topbar:not(.welcome-header):not(.reservation-header)>div:first-child{display:contents!important}
+ .topbar:not(.welcome-header):not(.reservation-header)>div:first-child>.menu-toggle{grid-column:1;grid-row:1;width:44px;height:44px;padding:7px}
+ .topbar:not(.welcome-header):not(.reservation-header)>div:first-child>div{grid-column:2;grid-row:1;min-width:0}
+ .topbar:not(.welcome-header):not(.reservation-header)>.tools{display:contents}
+ .topbar:not(.welcome-header):not(.reservation-header) .announcement-notifications{grid-column:3;grid-row:1}
+ .topbar .announcement-notifications>summary{width:44px;height:44px}
+ .topbar .tools>#content-quick-search,.topbar .tools>.audit-quick-search{grid-column:1 / -1;grid-row:2;width:100%;min-width:0;max-width:none;margin:0}
+ .topbar h1{font-size:24px;line-height:1.25;margin-bottom:0}
+ .topbar p{font-family:var(--bs-body-font-family);font-size:12px;line-height:1.4;margin-top:4px}
  .topbar h1,.section-heading h2,.panel-header h3{overflow-wrap:anywhere}
  .section-heading,.panel-header,.settings-controls{flex-wrap:wrap;gap:12px}
  .section-heading>div,.panel-header>div{max-width:100%}
@@ -19,17 +30,22 @@
  .table th,.table td{padding:12px 10px}
  .tabs{scrollbar-width:thin;overscroll-behavior-x:contain}
  .dialog-header{padding:14px 16px;gap:10px}
- .dialog-header h2{font-size:24px;overflow-wrap:anywhere}
+ .dialog-header h2{font-size:22px;line-height:1.3;overflow-wrap:anywhere;margin:0}
  .dialog-body{padding:16px}
  .receipt-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px}
  .receipt-actions .btn{margin:0;width:100%}
  .contact-close{min-width:44px;min-height:44px;display:grid;place-items:center}
  .contact-detail address,.contact-detail a{overflow-wrap:anywhere}
+ .auth-form h1{font-size:36px}
+ .auth-form .subtitle{font-size:17px;margin-bottom:20px}
+ .auth-form .form-label{font-size:16px;line-height:1.4}
+ .auth-form .btn-primary{font-size:18px;line-height:1.4;padding:10px 14px;min-height:46px;margin:6px 0 12px}
  .notifications{right:12px;bottom:12px;max-width:calc(100vw - 24px)}
 }
 @media screen and (max-width:500px){
  .content{padding:18px 12px}
- .topbar{padding:12px}
+ .topbar{padding:10px 12px;min-height:64px}
+ .topbar>div:first-child>div>p{display:none}
  .topbar>div:first-child{max-width:100%;flex:1 1 100%;gap:12px!important}
  .topbar .tools{width:100%;justify-content:flex-end;gap:8px}
  .topbar .tools:empty{display:none}
@@ -41,26 +57,63 @@
  .toolbar{padding:14px;gap:10px}
  .toolbar>div,.toolbar>label{flex-basis:100%}
  .toolbar>.btn{flex:1 1 auto}
- .auth-form{padding:24px 18px}
- .auth-form h1{font-size:42px}
+ .auth-form{padding:22px 18px}
+ .auth-form h1{font-size:34px}
  .auth-form .form-label,.contact-message .form-label{font-size:16px;line-height:1.4}
  .auth-form .subtitle,.contact-intro{font-size:17px}
  .contact-intro{text-align:left}
  .home-hero{display:block;padding:42px 16px 24px;min-height:calc(100svh - var(--public-header-height))}
  .home-copy{width:100%;text-align:center}
- .home-copy h1{font-size:42px}
- .home-copy h1 span{font-size:28px;white-space:normal}
- .home-book{width:100%;max-width:300px}
+ .home-copy h1{font-size:36px}
+ .home-copy h1 span{font-size:26px;white-space:normal}
+ .home-copy p{font-size:14px;line-height:1.5}
+ .home-book{width:100%;max-width:300px;font-size:20px;letter-spacing:1px;padding:12px 16px;margin-top:22px}
  .features{position:static;width:100%;margin-top:32px;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
- .features strong{font-size:10px}
- .features p{font-size:11px;line-height:1.4}
+ .features strong{font-size:12px;line-height:1.4}
+ .features p{font-size:12px;line-height:1.5}
+ .section-heading h2{font-size:24px;line-height:1.3}
+ .panel-header h3,.panel-body h3{font-size:20px;line-height:1.3}
+ .panel,.offer-card,.toolbar,.quiet-card{margin-bottom:16px}
+ .stats-grid{gap:10px;margin-bottom:16px}
+ .stat-card{min-height:100px;padding:14px 12px}
+ .stat-card strong{font-size:22px;line-height:1.3}
+ .stat-card .eyebrow{font-size:10px;letter-spacing:.8px;margin-bottom:8px}
+ .hero-panel{padding:20px;min-height:210px}
+ .hero-content{max-width:100%}
+ .hero-content h2{font-size:26px;line-height:1.25}
+ .hero-content p{font-size:13px;line-height:1.5}
+ .profile-card{padding:20px;min-height:180px}
+ .profile-card h2{font-size:24px;line-height:1.25}
+ .pos-product{min-height:130px;padding:14px}
+ .pos-product h3{font-size:18px;min-height:0;margin-bottom:14px;line-height:1.3}
+ .pos-product strong{font-size:18px}
+ .pos-order .empty{padding:24px 12px;min-height:0}
+ .receipt h2{font-size:24px;line-height:1.25}
+ .receipt-totals{font-size:18px;gap:8px;padding:14px 0}
+ .receipt-totals strong{font-size:20px}
+ .about-page .about-hero h1{font-size:42px;margin-top:72px}
+ .about-page .about-introduction h2,.about-page .about-story h2{font-size:34px;line-height:1.2}
+ .about-page .about-introduction .about-script,.about-page .about-story .about-script{font-size:34px}
+ .about-page .about-experience h3{font-size:22px;margin:18px 0 12px}
+ .about-page .about-experience p,.about-page .about-story-copy>p{font-size:17px;line-height:1.6;text-align:left}
+ .about-page .about-moments h2{font-size:28px;margin-bottom:18px}
+ .about-page .about-moments blockquote{font-size:22px;line-height:1.5}
+ .about-page .about-story-photo{height:280px}
+ .about-page .about-signature{font-size:34px}
+ .contact-info h1,.contact-message h2{font-size:30px}
+ .contact-intro{font-size:17px;line-height:1.45}
+ .contact-details{gap:18px;margin:22px 0}
+ .contact-detail>img{max-width:36px;max-height:36px;object-fit:contain}
+ .contact-phone,.contact-hours{font-size:18px;line-height:1.4}
+ .contact-subtitle{font-size:17px}
+ .contact-follow>p{font-size:16px}
  .quiet-card,.ticket-details{min-width:0}
  .ticket-details .btn{width:100%}
  .dialog-body .d-flex{max-width:100%;flex-wrap:wrap}
  .dialog-body .btn{max-width:100%}
 }
 @media screen and (max-width:360px){
- .stats-grid{grid-template-columns:1fr}
+ .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .pos-products{grid-template-columns:1fr}
  .settings-controls .btn{width:100%}
 }
