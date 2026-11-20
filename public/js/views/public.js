@@ -5,6 +5,7 @@ import {contentText,contentImage} from '../core.js';
 import {aboutView} from './about.js';
 import {contactView,bindContact} from './contact.js';
 import {state,esc,api,catalog,field,formFooter,submit,notify,formError,closeModal,modal,imgUrl,money,date} from '../core.js';
+import {authDraft,rememberAuthDraft,clearAuthDraft} from '../auth-draft.js';
 
 function signupName(value,input){
  const name=String(value??'').trim().replace(/\s+/gu,' ');

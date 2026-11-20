@@ -66,7 +66,7 @@ test('a pending SIGNED_IN profile response cannot overwrite a later manual inact
  }});
  fixture.emit('SIGNED_IN',oldSession);await until(()=>previousStarted);
  const form=document.querySelector('#auth-form');
- form.elements.email.value='inactive@example.test';form.elements.password.value='Password123!';form.elements.agreement.checked=true;
+ form.elements.email.value='inactive@example.test';form.elements.password.value='Password123!';if(form.elements.agreement)form.elements.agreement.checked=true;
  form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
  await until(()=>fixture.dialog.open&&!state.authenticating);
  assert.equal(state.session,null);assert.equal(state.user,null);
