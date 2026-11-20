@@ -149,7 +149,7 @@ test('sign-in pages and successful login transition without replacing the pendin
   content.resolve(Response.json({data:contentDefaults}));await until(()=>document.querySelector('#auth-form'));
   assert.ok(document.querySelector('#main').classList.contains('page-enter'));
   for(const path of ['/signup','/forgot','/verify','/signin']){location.hash=path;await until(()=>document.querySelector('#main h1')?.textContent===({'/signup':'Sign up','/forgot':'Forgot password?','/verify':'Check your email','/signin':'Sign in'})[path]);assert.ok(document.querySelector('#main').classList.contains('page-enter'));}
-  const form=document.querySelector('#auth-form');form.elements.email.value='fixture@example.test';form.elements.password.value='fixture-only-password';form.elements.agreement.checked=true;form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
+  const form=document.querySelector('#auth-form');form.elements.email.value='fixture@example.test';form.elements.password.value='fixture-only-password';if(form.elements.agreement)form.elements.agreement.checked=true;form.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
   await until(()=>bookingStarted);assert.ok(document.querySelector('#auth-form'),'Keep sign-in form while dashboard data loads');assert.equal(document.querySelector('[data-loading-skeleton],[data-section-loading]'),null);
   dashboard.resolve(Response.json({data:[]}));await until(()=>document.querySelector('.app-shell'));
   assert.equal(location.hash,'#/dashboard');assert.ok(document.querySelector('#main').classList.contains('page-enter'));
