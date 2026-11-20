@@ -15,3 +15,10 @@ test('operational data tables preserve horizontal cells only in the mobile style
  assert.match(css,/\.operational-data-table\s+\.table\s+(?:th,|td)/);
  assert.match(css,/\.operational-data-table\s+\.btn\s*\{[^}]*white-space:\s*nowrap/);
 });
+
+test('catalog, accounting, and user tables use scoped mobile overflow rules',async()=>{
+ const css=await readFile(new URL('../public/css/mobile.css',import.meta.url),'utf8');
+ assert.match(css,/#catalog-list \.table-responsive,#users-list \.table-responsive,\.charts-grid\+section \.table-responsive/);
+ assert.match(css,/#catalog-list \.table,#users-list \.table,\.charts-grid\+section \.table/);
+ assert.match(css,/#catalog-list \.btn,#users-list \.btn/);
+});
