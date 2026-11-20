@@ -139,12 +139,15 @@
 }
  .password-toggle{width:36px;height:32px;right:4px}
 
+.reservation-status-chips,.reservation-filter-button{display:none}
+
 @media screen and (max-width:500px){
+ .reservation-stats{display:none}
  .reservation-toolbar{display:block;padding:10px;margin-bottom:12px}
  .reservation-search{display:flex;align-items:center;gap:6px}
  .reservation-search label,.reservation-filter-select label{display:none}
  .reservation-search .form-control{min-height:38px;font-size:13px}
- .reservation-filter-button{flex:0 0 38px;width:38px;height:38px;border:1px solid var(--line,#d8dfdb);border-radius:8px;background:var(--surface,#fff);color:var(--ink,#123f36);font-size:17px;line-height:1}
+ .reservation-filter-button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 38px;width:38px;height:38px;border:1px solid var(--line,#d8dfdb);border-radius:8px;background:var(--surface,#fff);color:var(--ink,#123f36);font-size:17px;line-height:1}
  .reservation-status-chips{display:flex;gap:7px;overflow-x:auto;margin:10px 0 8px;padding:2px 0 4px;scrollbar-width:thin;overscroll-behavior-x:contain}
  .reservation-status-chip{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;min-height:34px;padding:6px 10px;border:1px solid var(--line,#d8dfdb);border-radius:999px;background:var(--surface,#fff);color:var(--ink,#123f36);font-size:12px;white-space:nowrap}
  .reservation-status-chip.active{border-color:var(--deep,#0b4f42);background:var(--deep,#0b4f42);color:#fff}

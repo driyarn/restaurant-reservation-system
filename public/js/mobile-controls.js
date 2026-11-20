@@ -7,7 +7,9 @@ export function enhanceReservationControls(document){
  const select=document.querySelector('#booking-status');
  if(!search||!select)return;
  search.placeholder='Search by occasion or booking ID';
+ const toolbar=search.closest('.toolbar');
  search.closest('.flex-grow-1')?.classList.add('reservation-search');
+ toolbar?.previousElementSibling?.classList.contains('stats-grid')&&toolbar.previousElementSibling.classList.add('reservation-stats');
  let filterButton=document.querySelector('.reservation-filter-button');
  if(!filterButton){
   filterButton=document.createElement('button');
