@@ -32,6 +32,10 @@
  .operational-data-table .table{min-width:780px}
  .operational-data-table .table th,.operational-data-table .table td{overflow-wrap:normal;word-break:normal;white-space:nowrap}
  .operational-data-table .btn{min-width:64px;white-space:nowrap}
+ #catalog-list .table-responsive,#users-list .table-responsive,.charts-grid+section .table-responsive{overflow-x:auto;-webkit-overflow-scrolling:touch}
+ #catalog-list .table,#users-list .table,.charts-grid+section .table{min-width:780px}
+ #catalog-list .table th,#catalog-list .table td,#users-list .table th,#users-list .table td,.charts-grid+section .table th,.charts-grid+section .table td{overflow-wrap:normal;word-break:normal;white-space:nowrap}
+ #catalog-list .btn,#users-list .btn{min-width:64px;white-space:nowrap}
  .tabs{scrollbar-width:thin;overscroll-behavior-x:contain}
  .dialog-header{padding:14px 16px;gap:10px}
  .dialog-header h2{font-size:22px;line-height:1.3;overflow-wrap:anywhere;margin:0}
