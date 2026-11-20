@@ -28,6 +28,10 @@
  .stat-card strong{overflow-wrap:anywhere}
  .table-responsive{max-width:100%;overscroll-behavior-x:contain}
  .table th,.table td{padding:12px 10px}
+ .operational-data-table{overflow-x:auto;-webkit-overflow-scrolling:touch}
+ .operational-data-table .table{min-width:780px}
+ .operational-data-table .table th,.operational-data-table .table td{overflow-wrap:normal;word-break:normal;white-space:nowrap}
+ .operational-data-table .btn{min-width:64px;white-space:nowrap}
  .tabs{scrollbar-width:thin;overscroll-behavior-x:contain}
  .dialog-header{padding:14px 16px;gap:10px}
  .dialog-header h2{font-size:22px;line-height:1.3;overflow-wrap:anywhere;margin:0}
