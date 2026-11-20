@@ -49,13 +49,15 @@ export function enhancePolicyBack(document, hash) {
 }
 
 export function installAuthFormEnhancements(document) {
+ const view=document.defaultView;
+ const currentHash=()=>{try{return view?.location?.hash||'';}catch{return '';}};
  const apply = () => {
-  const hash = document.defaultView?.location?.hash ?? globalThis.location?.hash ?? '';
+  const hash = currentHash();
   const route = hash.split('?')[0].slice(1) || '/';
   if (['/signin','/signup','/forgot','/reset','/verify'].includes(route)) enhanceAuthDocument(document, route);
  };
  const Observer = document.defaultView?.MutationObserver || globalThis.MutationObserver;
- if (Observer) new Observer(() => { apply(); enhancePolicyBack(document, document.defaultView?.location?.hash ?? ''); }).observe(document.body, {childList:true, subtree:true});
+ if (Observer) new Observer(() => { apply(); enhancePolicyBack(document, currentHash()); }).observe(document.body, {childList:true, subtree:true});
  apply();
- enhancePolicyBack(document, document.defaultView?.location?.hash ?? '');
+ enhancePolicyBack(document, currentHash());
 }
