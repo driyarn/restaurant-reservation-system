@@ -36,6 +36,10 @@
  .operational-data-table .table{min-width:780px}
  .operational-data-table .table th,.operational-data-table .table td{overflow-wrap:normal;word-break:normal;white-space:nowrap}
  .operational-data-table .btn{min-width:64px;white-space:nowrap}
+ .customer-bookings-table{overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+ .customer-bookings-table .table{min-width:900px}
+ .customer-bookings-table .table th,.customer-bookings-table .table td{overflow-wrap:normal;word-break:normal;white-space:nowrap}
+ .customer-bookings-table .btn{display:inline-flex;align-items:center;justify-content:center;min-width:64px;min-height:36px;white-space:nowrap;flex-wrap:nowrap}
  #catalog-list .table-responsive,#users-list .table-responsive,.charts-grid+section .table-responsive{overflow-x:auto;-webkit-overflow-scrolling:touch}
  #catalog-list .table,#users-list .table,.charts-grid+section .table{min-width:780px}
  #catalog-list .table th,#catalog-list .table td,#users-list .table th,#users-list .table td,.charts-grid+section .table th,.charts-grid+section .table td{overflow-wrap:normal;word-break:normal;white-space:nowrap}
