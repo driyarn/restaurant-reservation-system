@@ -62,7 +62,21 @@ test('policy Back returns to the sign-up form that opened it',()=>{
  const dom=new JSDOM(infoView('/terms'));
  try{
   enhancePolicyBack(dom.window.document,'#/terms?from=/signup');
-  assert.equal(dom.window.document.querySelector('.privacy-copy a').getAttribute('href'),'#/signup');
+  const link=dom.window.document.querySelector('.privacy-copy a');
+  assert.equal(link.getAttribute('href'),'#/signup');
+  assert.equal(link.textContent,'Back to sign up');
+ }finally{dom.window.close();}
+});
+
+test('privacy page explains necessary browser storage and its sign-in preference',()=>{
+ const dom=new JSDOM(infoView('/privacy'));
+ try{
+  const text=dom.window.document.querySelector('.privacy-copy').textContent;
+  assert.match(text,/browser storage/i);
+  assert.match(text,/local storage/i);
+  assert.match(text,/session storage/i);
+  assert.match(text,/Remember me/);
+  assert.match(text,/advertising or analytics cookies/i);
  }finally{dom.window.close();}
 });
 
