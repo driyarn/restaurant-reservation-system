@@ -157,6 +157,10 @@
  .topbar.reservation-header:not(.welcome-header)>div:first-child>div{grid-column:1 / -1;grid-row:2}
  .topbar.reservation-header:not(.welcome-header)>.tools{grid-column:2}
  .topbar.reservation-header:not(.welcome-header) h1{font-size:25px}
+ .topbar.reservations-header.reservation-header:not(.welcome-header){grid-template-columns:44px minmax(0,1fr) auto}
+ .topbar.reservations-header.reservation-header:not(.welcome-header)>div:first-child>div{grid-column:2;grid-row:1}
+ .topbar.reservations-header.reservation-header:not(.welcome-header)>.tools{grid-column:3;grid-row:1}
+ .topbar.reservations-header.reservation-header:not(.welcome-header) h1{font-size:clamp(15px,4vw,19px);line-height:1.25;white-space:nowrap}
 }
 @media screen and (max-width:500px){
  .topbar.welcome-header>div:first-child>div>p{display:none}

@@ -55,3 +55,10 @@ test('mobile navigation lock restores the page scroll position when released',()
  assert.equal(document.body.style.top,'');
  assert.deepEqual(scrollCalls,[[0,420]]);
 });
+
+test('operational reservations heading shares the mobile action row at a compact size',async()=>{
+ const css=await readFile(new URL('../public/css/mobile.css',import.meta.url),'utf8');
+ assert.match(css,/\.topbar\.reservations-header\.reservation-header:not\(\.welcome-header\)\s*\{[^}]*grid-template-columns:\s*44px minmax\(0,1fr\) auto/);
+ assert.match(css,/\.topbar\.reservations-header\.reservation-header:not\(\.welcome-header\)>div:first-child>div\s*\{[^}]*grid-row:\s*1/);
+ assert.match(css,/\.topbar\.reservations-header\.reservation-header:not\(\.welcome-header\) h1\s*\{[^}]*font-size:\s*clamp\(15px,4vw,19px\)/);
+});
