@@ -36,6 +36,12 @@
  #catalog-list .table,#users-list .table,.charts-grid+section .table{min-width:780px}
  #catalog-list .table th,#catalog-list .table td,#users-list .table th,#users-list .table td,.charts-grid+section .table th,.charts-grid+section .table td{overflow-wrap:normal;word-break:normal;white-space:nowrap}
  #catalog-list .btn,#users-list .btn{min-width:64px;white-space:nowrap}
+ .promotion-row>[data-edit-promotion],.promotion-row>[data-archive-promotion]{display:inline-flex;align-items:center;justify-content:center;flex:0 0 88px;width:88px;height:44px;min-height:44px;padding:8px 10px;white-space:nowrap}
+ .receipt h3+.table-responsive{overflow-x:auto;-webkit-overflow-scrolling:touch}
+ .receipt h3+.table-responsive .table{min-width:560px}
+ .receipt h3+.table-responsive .table th,.receipt h3+.table-responsive .table td{overflow-wrap:normal;word-break:normal;white-space:nowrap}
+ .receipt h3+.table-responsive .btn{min-width:126px;white-space:nowrap}
+ .receipt #to-tickets{display:inline-flex;align-items:center;justify-content:center;width:auto;height:44px;min-height:44px;padding:10px 16px;font-size:14px;line-height:1.25;text-align:center;white-space:nowrap;vertical-align:middle}
  .tabs{scrollbar-width:thin;overscroll-behavior-x:contain}
  .dialog-header{padding:14px 16px;gap:10px}
  .dialog-header h2{font-size:22px;line-height:1.3;overflow-wrap:anywhere;margin:0}
@@ -116,7 +122,7 @@
  .contact-subtitle{font-size:17px}
  .contact-follow>p{font-size:16px}
  .quiet-card,.ticket-details{min-width:0}
- .ticket-details .btn{width:100%}
+ .ticket-details .btn{width:auto;min-width:132px;min-height:44px;padding:10px 14px;font-size:14px;line-height:1.25;text-align:center;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center}
  .dialog-body .d-flex{max-width:100%;flex-wrap:wrap}
  .dialog-body .btn{max-width:100%}
 }
