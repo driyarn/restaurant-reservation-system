@@ -1,5 +1,11 @@
 /* Shared small-screen refinements; tables and charts retain local scrolling. */
 @media screen and (max-width:800px){
+ /* Keep the mobile drawer and backdrop tied to the viewport; scroll only its menu. */
+ body.mobile-nav-locked{position:fixed;left:0;right:0;width:100%;overflow:hidden;overscroll-behavior:none;touch-action:none}
+ .mobile-nav-locked .sidebar nav{touch-action:pan-y}
+ .sidebar{position:fixed;inset:0 auto 0 0;height:100vh;height:100dvh;max-height:100dvh;overflow:hidden;overscroll-behavior:contain}
+ .sidebar nav{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+ .app-shell.nav-open .mobile-backdrop{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;overscroll-behavior:none}
  .content,.panel,.panel-body,.offer-card,.stat-card,.toolbar>*,.section-heading>*,.panel-header>*,.topbar>*,.chart,.settings-controls>*{min-width:0}
  .content,.dialog-body{overflow-wrap:anywhere}
  .form-control,.form-select,.auth-form .form-control,.contact-message .form-control{font-size:16px;min-height:44px;max-width:100%}
@@ -32,6 +38,10 @@
  .operational-data-table .table{min-width:780px}
  .operational-data-table .table th,.operational-data-table .table td{overflow-wrap:normal;word-break:normal;white-space:nowrap}
  .operational-data-table .btn{min-width:64px;white-space:nowrap}
+ .customer-bookings-table{overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+ .customer-bookings-table .table{min-width:900px}
+ .customer-bookings-table .table th,.customer-bookings-table .table td{overflow-wrap:normal;word-break:normal;white-space:nowrap}
+ .customer-bookings-table .btn{display:inline-flex;align-items:center;justify-content:center;min-width:64px;min-height:36px;white-space:nowrap;flex-wrap:nowrap}
  #catalog-list .table-responsive,#users-list .table-responsive,.charts-grid+section .table-responsive{overflow-x:auto;-webkit-overflow-scrolling:touch}
  #catalog-list .table,#users-list .table,.charts-grid+section .table{min-width:780px}
  #catalog-list .table th,#catalog-list .table td,#users-list .table th,#users-list .table td,.charts-grid+section .table th,.charts-grid+section .table td{overflow-wrap:normal;word-break:normal;white-space:nowrap}
@@ -147,6 +157,10 @@
  .topbar.reservation-header:not(.welcome-header)>div:first-child>div{grid-column:1 / -1;grid-row:2}
  .topbar.reservation-header:not(.welcome-header)>.tools{grid-column:2}
  .topbar.reservation-header:not(.welcome-header) h1{font-size:25px}
+ .topbar.reservations-header.reservation-header:not(.welcome-header){grid-template-columns:44px minmax(0,1fr) auto}
+ .topbar.reservations-header.reservation-header:not(.welcome-header)>div:first-child>div{grid-column:2;grid-row:1}
+ .topbar.reservations-header.reservation-header:not(.welcome-header)>.tools{grid-column:3;grid-row:1}
+ .topbar.reservations-header.reservation-header:not(.welcome-header) h1{font-size:clamp(15px,4vw,19px);line-height:1.25;white-space:nowrap}
 }
 @media screen and (max-width:500px){
  .topbar.welcome-header>div:first-child>div>p{display:none}
