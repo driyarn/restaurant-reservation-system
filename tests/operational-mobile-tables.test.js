@@ -22,3 +22,10 @@ test('catalog, accounting, and user tables use scoped mobile overflow rules',asy
  assert.match(css,/#catalog-list \.table,#users-list \.table,\.charts-grid\+section \.table/);
  assert.match(css,/#catalog-list \.btn,#users-list \.btn/);
 });
+
+test('promotion actions and receipt payment tables have dedicated mobile layout rules',async()=>{
+ const css=await readFile(new URL('../public/css/mobile.css',import.meta.url),'utf8');
+ assert.match(css,/\.promotion-row>\[data-edit-promotion\],\.promotion-row>\[data-archive-promotion\]\s*\{/);
+ assert.match(css,/\.receipt h3\+\.table-responsive\s*\{/);
+ assert.match(css,/\.receipt h3\+\.table-responsive \.btn\s*\{[^}]*white-space:\s*nowrap/);
+});
