@@ -1,5 +1,12 @@
 import {field,localDate} from './core.js';
 
+function bookingWindowEnd(now){
+ const [year,month,day]=localDate(new Date(now)).slice(0,10).split('-').map(Number);
+ const nextYear=year+1;
+ const lastDay=new Date(Date.UTC(nextYear,month,0)).getUTCDate();
+ return `${nextYear}-${String(month).padStart(2,'0')}-${String(Math.min(day,lastDay)).padStart(2,'0')}`;
+}
+
 // Use explicit options: native datetime pickers do not consistently constrain
 // their menus to the step attribute in every browser.
 export function bindReservationTime(form,initial){
@@ -19,6 +26,10 @@ export function bindReservationTime(form,initial){
  const refresh=()=>{
   const now=Date.now();
   const today=localDate(new Date(now)).slice(0,10);
+  if(!initial.id){
+   day.max=bookingWindowEnd(now);
+   if(day.value&&day.value>day.max){day.value='';time.value='';sync();}
+  }
   day.min=[input.min.slice(0,10),today].sort().at(-1);
   const minimum=input.min?Date.parse(`${input.min}:00+08:00`):0;
   for(const option of time.options){
@@ -30,6 +41,9 @@ export function bindReservationTime(form,initial){
   if(time.value&&time.selectedOptions[0]?.disabled&&!preserved){time.value='';sync();}
  };
  day.addEventListener('change',()=>{refresh();sync();});
+ day.addEventListener('focus',refresh);
+ day.addEventListener('pointerdown',refresh);
+ day.addEventListener('keydown',refresh);
  time.addEventListener('change',()=>{refresh();sync();});
  time.addEventListener('focus',refresh);
  time.addEventListener('pointerdown',refresh);
