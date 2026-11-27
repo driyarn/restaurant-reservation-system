@@ -14,7 +14,7 @@ export function buildReport(raw) {
     ...(raw.receipts||[]).map(p=>({id:p.id,type:'Revenue',date:p.paid_at,description:p.package_title||'Package payment',category:p.method||'Payment',amount_centavos:p.amount_centavos,status:'Paid',booking_id:p.booking_id})),
     ...(raw.refunds||[]).map(p=>({id:p.id,type:'Refund',date:p.created_at,description:p.reason||'Package refund',category:'Refunds',amount_centavos:-p.amount_centavos,status:'Refunded',booking_id:p.booking_id})),
     ...(raw.expenses||[]).map(p=>({id:p.id,type:'Expense',date:p.incurred_on,description:p.description,category:p.category,amount_centavos:-p.amount_centavos,status:'Paid'})),
-  ].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  ].sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(a.id).localeCompare(String(b.id)));
   const periods=new Map(),categories=new Map();
   for(const row of transactions) {
     const date=row.date?.length===10?row.date:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(row.date));

@@ -9,9 +9,32 @@ import {deleteOperationsAccount} from './delete-service.js';
 import {normalizeInvitationName,validInvitationName,invitationNameMessage} from '../../../public/js/invitation-name.js';
 export function userRoutes({clients, config}) {
   const r=Router();
+  r.get('/users/summary',requireRole(...ADMIN_ROLES),async(req,res)=>{
+    const keys=[['total',null,null],['active',null,true],['staff','staff',null],['admin','admin',null]];
+    const result=await Promise.all(keys.map(async([key,role,active])=>{
+      let q=req.db.from('profiles').select('id',{count:'exact',head:true});
+      if(role)q=q.eq('role',role);if(active!==null)q=q.eq('active',active);
+      const rows=await q;unwrap(rows);return[key,rows.count||0];
+    }));
+    res.json({data:Object.fromEntries(result)});
+  });
   r.get('/users',requireRole(...ADMIN_ROLES),async(req,res)=>{
     const {limit,offset}=paging(req.query);
-    const result=await req.db.from('profiles').select('*',{count:'exact'}).order('created_at',{ascending:false}).range(offset,offset+limit-1);
+    let query=req.db.from('profiles').select('*',{count:'exact'}).order('created_at',{ascending:false}).order('id').range(offset,offset+limit-1);
+    if(req.query.role)query=query.eq('role',parse(z.enum(['customer','staff','admin','super_admin']),req.query.role));
+    if(req.query.q){
+      const rawTerm=parse(z.string().trim().min(1).max(120),req.query.q);
+      const term=rawTerm.replace(/[%,().:"\\*]/g,' ').trim();
+      if(rawTerm){
+        const emails=unwrap(await req.db.rpc('admin_search_user_ids',{p_query:rawTerm}));
+        const clauses=[];
+        if(term)clauses.push(`display_name.ilike.%${term}%`);
+        if(emails.length)clauses.push(`id.in.(${emails.map(row=>row.id).join(',')})`);
+        if(clauses.length)query=query.or(clauses.join(','));
+        else query=query.eq('id','00000000-0000-0000-0000-000000000000');
+      }
+    }
+    const result=await query;
     const profiles=unwrap(result);
     const emails=profiles.length
       ? unwrap(await req.db.rpc('admin_user_emails',{p_ids:profiles.map(profile=>profile.id)}))
