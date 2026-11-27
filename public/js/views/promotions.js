@@ -1,4 +1,4 @@
-import { api, esc, state, date, localDate, imgUrl, formError, notify, modal, closeModal, submit } from '../core.js';
+import { api, esc, state, date, localDate, imgUrl, formError, notify, modal, closeModal, submit, pagination } from '../core.js';
 
 const audienceAllowed = item => item.audience === 'staff_admin' ? Boolean(state.session) && ['staff','admin'].includes(state.user?.role) : item.audience !== 'customer' || (!state.user && !state.session) || (state.user?.role === 'customer' && Boolean(state.session));
 const audienceLabel = audience => audience === 'staff_admin' ? 'Staff and Admin' : audience === 'public' ? 'All guests' : 'Customers and guests';
