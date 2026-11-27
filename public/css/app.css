@@ -76,3 +76,8 @@
 .refund-request-actions .btn{width:100%;margin:0;line-height:1.4;white-space:normal;text-align:center}
 .auth-form .password-requirements{font:14px/1.5 'DM Sans',Arial,sans-serif;color:#173f35;margin:-6px 0 18px}
  .password-toggle{width:36px;height:32px;right:4px}.password-toggle:focus-visible{outline:2px solid var(--gold-dark)!important;outline-offset:0}
+
+/* Keep the shared public navigation in view without covering route content. */
+.public-header{position:fixed;top:0;left:0;right:0;z-index:1000}
+.public-header + #main{margin-top:var(--public-header-height)}
+@media(min-width:801px){.public-home{height:calc(100dvh - var(--public-header-height));overflow:hidden}.public-home .home-hero{height:100%;min-height:0}}
