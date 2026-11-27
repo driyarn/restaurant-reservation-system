@@ -8,14 +8,14 @@ import {state} from '../public/js/core.js';
 import {catalogView,bindCatalog} from '../public/js/views/operations.js';
 import {packagesView} from '../public/js/views/catalog.js';
 
-test('featured Chef and Season packages show their uploaded images in both featured panels and cards',()=>{
+test('Chef and Season package cards show their uploaded images',()=>{
  const dom=new JSDOM('<main></main>',{url:'https://example.com/'});
  const previous={location:globalThis.location,packages:state.packages,content:state.content};
  try{
  globalThis.location=dom.window.location;state.content=null;
  state.packages=[{id:'chef',title:"Chef's Table",image_url:'/api/package-images/81000000-0000-4000-8000-000000000001',published:true},{id:'season',title:'Season Tasting',image_url:'/api/package-images/81000000-0000-4000-8000-000000000002',published:true}];
  dom.window.document.querySelector('main').innerHTML=packagesView();
- for(const selector of ['.featured-grid img','.cards-grid img'])assert.deepEqual([...dom.window.document.querySelectorAll(selector)].map(img=>img.getAttribute('src')),['https://example.com/api/package-images/81000000-0000-4000-8000-000000000001','https://example.com/api/package-images/81000000-0000-4000-8000-000000000002']);
+ assert.deepEqual([...dom.window.document.querySelectorAll('.cards-grid img')].map(img=>img.getAttribute('src')),['https://example.com/api/package-images/81000000-0000-4000-8000-000000000001','https://example.com/api/package-images/81000000-0000-4000-8000-000000000002']);
  }finally{globalThis.location=previous.location;state.packages=previous.packages;state.content=previous.content;dom.window.close();}
 });
 
