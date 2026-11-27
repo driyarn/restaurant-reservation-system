@@ -56,6 +56,9 @@ test('a logged-in customer can open My account from password recovery',async t=>
  accountLink.click();
  await until(()=>document.querySelector('.app-shell'));
  assert.equal(location.hash,'#/dashboard');
+ document.querySelector('.sidebar a[href="#/profile"]').click();
+ await until(()=>document.querySelector('#profile-form'));
+ assert.equal(location.hash,'#/profile');
 });
 
 test('a signed-out visitor can open Sign in from password recovery',async t=>{
