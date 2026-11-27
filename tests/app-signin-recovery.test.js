@@ -47,12 +47,29 @@ async function setup(t,{initialSession=null,me,url='https://example.test/#/signi
  return {dom,dialog,signouts,emit:(event,session)=>listener(event,session)};
 }
 
-test('password recovery keeps the public header links usable',async t=>{
+test('a logged-in customer can open My account from password recovery',async t=>{
  const fixture=await setup(t,{initialSession:oldSession,me:()=>Response.json({data:account}),url:'https://example.test/?flow=recovery#/reset'});
  assert.equal(document.querySelector('#main h1').textContent,'Reset your password');
+ const accountLink=document.querySelector('.public-nav a:last-child');
+ assert.equal(accountLink.getAttribute('href'),'#/dashboard');
+ assert.equal(accountLink.textContent,'My account');
+ accountLink.click();
+ await until(()=>document.querySelector('.app-shell'));
+ assert.equal(location.hash,'#/dashboard');
+});
+
+test('a signed-out visitor can open Sign in from password recovery',async t=>{
+ await setup(t,{url:'https://example.test/?flow=recovery#/reset'});
  const signIn=document.querySelector('.public-nav a:last-child');
  assert.equal(signIn.getAttribute('href'),'#/signin');
  assert.equal(signIn.textContent,'Sign in');
+ signIn.click();
+ await until(()=>document.querySelector('#main h1')?.textContent==='Sign in');
+ assert.equal(location.hash,'#/signin');
+});
+
+test('public header destinations remain usable from password recovery',async t=>{
+ await setup(t,{url:'https://example.test/?flow=recovery#/reset'});
  document.querySelector('.public-nav a[href="#/contact"]').click();
  await until(()=>document.querySelector('.contact-page'));
  assert.equal(location.hash,'#/contact');
