@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z,parse } from '../../middleware/validate.js';
 import {normalizeInvitationName,validInvitationName,invitationNameMessage} from '../../../public/js/invitation-name.js';
+import {isPhilippineMobileE164} from '../../../public/js/philippine-phone.js';
 import { unwrap } from '../../lib/errors.js';
 import {rateLimit} from 'express-rate-limit';
 import {requireRole} from '../../middleware/auth.js';
@@ -19,7 +20,7 @@ export function authRoutes({clients}={}) {
     res.json({data});
   });
   router.patch('/me',async(req,res)=>{
-    const body=parse(z.object({display_name:z.string().transform(normalizeInvitationName).refine(validInvitationName,invitationNameMessage).optional(),phone:z.string().trim().max(30).regex(/^[+\d()\s-]*$/).optional()}).strict().refine(v=>Object.keys(v).length>0),req.body);
+    const body=parse(z.object({display_name:z.string().transform(normalizeInvitationName).refine(validInvitationName,invitationNameMessage).optional(),phone:z.string().refine(v=>v===''||isPhilippineMobileE164(v),'Enter a complete Philippine mobile number in +639XXXXXXXXX format.').optional()}).strict().refine(v=>Object.keys(v).length>0),req.body);
     const data=unwrap(await req.db.from('profiles').update(body).eq('id',req.actor.id).select().single());
     res.json({data:{...data,email:req.actor.email}});
   });
