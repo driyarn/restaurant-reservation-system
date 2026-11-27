@@ -8,7 +8,7 @@ import {state} from '../public/js/core.js';
 import {catalogView,bindCatalog} from '../public/js/views/operations.js';
 import {packagesView} from '../public/js/views/catalog.js';
 
-test('featured Chef and Season packages show their uploaded images in both featured panels and cards',()=>{
+test('Chef and Season featured packages and cards show their uploaded images',()=>{
  const dom=new JSDOM('<main></main>',{url:'https://example.com/'});
  const previous={location:globalThis.location,packages:state.packages,content:state.content};
  try{
