@@ -2,9 +2,12 @@ export function loadConfig(env = process.env) {
   const production = env.NODE_ENV === 'production' || env.VERCEL === '1';
   const port = Number(env.PORT || 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('PORT must be between 1 and 65535');
-  const appUrl = env.APP_URL || `http://localhost:${port}`;
+  const previewOrigin = env.VERCEL_ENV === 'preview' && env.VERCEL_URL
+    ? `https://${env.VERCEL_URL}`
+    : '';
+  const appUrl = env.APP_URL || previewOrigin || `http://localhost:${port}`;
   const origin = new URL(appUrl).origin;
-  if (production && (!env.APP_URL || new URL(appUrl).protocol !== 'https:' || appUrl.replace(/\/$/, '') !== origin)) throw new Error('APP_URL must be an explicit HTTPS origin in production');
+  if (production && ((!env.APP_URL && !previewOrigin) || new URL(appUrl).protocol !== 'https:' || appUrl.replace(/\/$/, '') !== origin)) throw new Error('APP_URL must be an explicit HTTPS origin in production');
   const supabaseUrl = env.SUPABASE_URL || '';
   const supabasePublishableKey = env.SUPABASE_PUBLISHABLE_KEY || '';
   let legacyRole;
