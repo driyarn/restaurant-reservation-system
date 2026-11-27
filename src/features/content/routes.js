@@ -3,7 +3,7 @@ import { Router, raw } from 'express';
 import { imageType, isDecodableImage, maxImageBytes } from '../../lib/images.js';
 import { AppError, unwrap } from '../../lib/errors.js';
 import { authMiddleware, requireRole } from '../../middleware/auth.js';
-import { parse, z } from '../../middleware/validate.js';
+import { parse, z, paging } from '../../middleware/validate.js';
 import { contentDefaults, imageSlots, textSlots } from '../../../public/js/website-content.js';
 
 const settings = '/settings/content';
@@ -75,7 +75,30 @@ export function contentRoutes(clients) {
     const base = '/settings/' + resource;
     router.use(base, noStore, requireRole('super_admin'), (req, res, next) => db ? next() : next(unavailable()));
     router.get(base, async (req, res) => {
-      res.json({ data: unwrap(await db.from('promotional_content').select('*').eq('kind', kind).order('created_at', { ascending: false })) });
+      const {limit,offset}=paging(req.query),now=new Date().toISOString();
+      let query=db.from('promotional_content').select('*',{count:'exact'}).eq('kind',kind).order('created_at',{ascending:false}).order('id').range(offset,offset+limit-1);
+      if(req.query.q){const term=parse(z.string().trim().min(1).max(120),req.query.q).replace(/[%,().:"\\*]/g,' ').trim();if(term)query=query.or(`title.ilike.%${term}%,message.ilike.%${term}%`);}
+      if(req.query.archived==='true')query=query.eq('status','archived');
+      else {
+        const status=parse(z.enum(['All','Live','Scheduled','Expired','Draft']).default('All'),req.query.status||'All');
+        if(status==='Draft')query=query.eq('status','draft');
+        else if(status==='Live')query=query.eq('status','published').or(`starts_at.is.null,starts_at.lte.${now}`).or(`ends_at.is.null,ends_at.gt.${now}`);
+        else if(status==='Scheduled')query=query.eq('status','published').gt('starts_at',now);
+        else if(status==='Expired')query=query.eq('status','published').lte('ends_at',now);
+        else query=query.neq('status','archived');
+      }
+      const result=await query;
+      res.json({data:unwrap(result),meta:{total:result.count||0,limit,offset}});
+    });
+    router.get(base+'/summary',async(req,res)=>{
+      const now=new Date().toISOString();
+      const counts=await Promise.all([
+        ['Live',q=>q.eq('status','published').or(`starts_at.is.null,starts_at.lte.${now}`).or(`ends_at.is.null,ends_at.gt.${now}`)],
+        ['Scheduled',q=>q.eq('status','published').gt('starts_at',now)],
+        ['Expired',q=>q.eq('status','published').lte('ends_at',now)],
+        ['Draft',q=>q.eq('status','draft')],['Archived',q=>q.eq('status','archived')]
+      ].map(async([key,apply])=>{const result=await apply(db.from('promotional_content').select('id',{count:'exact',head:true}).eq('kind',kind));unwrap(result);return[key,result.count||0];}));
+      res.json({data:Object.fromEntries(counts)});
     });
     const save = async (req, res) => {
       const body = parse(promotion, req.body);

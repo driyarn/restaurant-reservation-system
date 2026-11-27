@@ -11,8 +11,8 @@ const account={id:'customer',role:'customer',display_name:'Previous Account',ema
 const oldSession={access_token:'previous-token',user:{id:'customer'}};
 let version=0;
 async function until(check){for(let i=0;i<100;i++){if(check())return;await new Promise(resolve=>setTimeout(resolve,5));}assert.ok(check(),'Expected application state appeared');}
-async function setup(t,{initialSession=null,me}={}){
- const dom=new JSDOM('<div id="app"></div><dialog id="dialog"></dialog><div id="notifications"></div>',{url:'https://example.test/#/signin'});
+async function setup(t,{initialSession=null,me,url='https://example.test/#/signin'}={}){
+ const dom=new JSDOM('<div id="app"></div><dialog id="dialog"></dialog><div id="notifications"></div>',{url});
  const globals=['window','document','location','history','FormData','Event','fetch'];
  const saved=Object.fromEntries(globals.map(name=>[name,globalThis[name]])),previous={...state};
  for(const name of globals.filter(name=>name!=='fetch'))globalThis[name]=dom.window[name];
@@ -46,6 +46,37 @@ async function setup(t,{initialSession=null,me}={}){
  await until(()=>document.querySelector('#auth-form')&&listener);
  return {dom,dialog,signouts,emit:(event,session)=>listener(event,session)};
 }
+
+test('a logged-in customer can open My account from password recovery',async t=>{
+ const fixture=await setup(t,{initialSession:oldSession,me:()=>Response.json({data:account}),url:'https://example.test/?flow=recovery#/reset'});
+ assert.equal(document.querySelector('#main h1').textContent,'Reset your password');
+ const accountLink=document.querySelector('.public-nav a:last-child');
+ assert.equal(accountLink.getAttribute('href'),'#/dashboard');
+ assert.equal(accountLink.textContent,'My account');
+ accountLink.click();
+ await until(()=>document.querySelector('.app-shell'));
+ assert.equal(location.hash,'#/dashboard');
+ document.querySelector('.sidebar a[href="#/profile"]').click();
+ await until(()=>document.querySelector('#profile-form'));
+ assert.equal(location.hash,'#/profile');
+});
+
+test('a signed-out visitor can open Sign in from password recovery',async t=>{
+ await setup(t,{url:'https://example.test/?flow=recovery#/reset'});
+ const signIn=document.querySelector('.public-nav a:last-child');
+ assert.equal(signIn.getAttribute('href'),'#/signin');
+ assert.equal(signIn.textContent,'Sign in');
+ signIn.click();
+ await until(()=>document.querySelector('#main h1')?.textContent==='Sign in');
+ assert.equal(location.hash,'#/signin');
+});
+
+test('public header destinations remain usable from password recovery',async t=>{
+ await setup(t,{url:'https://example.test/?flow=recovery#/reset'});
+ document.querySelector('.public-nav a[href="#/contact"]').click();
+ await until(()=>document.querySelector('.contact-page'));
+ assert.equal(location.hash,'#/contact');
+});
 
 for(const code of ['ACCOUNT_RESTORE_AVAILABLE','INACTIVE_ACCOUNT'])test(`cached ${code} sessions are removed during application startup`,async t=>{
  const {dom,signouts,dialog}=await setup(t,{initialSession:oldSession,me:()=>Response.json({error:{code,message:'Account inactive'}},{status:403})});

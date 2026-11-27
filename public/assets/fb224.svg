@@ -1,6 +1,6 @@
 <svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="15.9844" height="15.9844" viewBox="0 0 15.9844 15.9844" fill="none" xmlns="http://www.w3.org/2000/svg">
 <g id="Icon">
-<path id="Vector" d="M2.66407 5.32813L7.9922 2.66407L13.3203 5.32813V11.3223L7.9922 13.9863L2.66407 11.3223V5.32813Z" stroke-width="1.09893" stroke-linecap="round" stroke-linejoin="round" stroke="white" stroke-opacity="0.6"/>
-<path id="Vector_2" d="M2.66407 5.32813L7.9922 7.9922M7.9922 7.9922L13.3203 5.32813M7.9922 7.9922V13.9864" stroke-width="1.09893" stroke-linecap="round" stroke-linejoin="round" stroke="white" stroke-opacity="0.6"/>
+<path id="Vector" d="M2.66407 5.32813L7.9922 2.66407L13.3203 5.32813V11.3223L7.9922 13.9863L2.66407 11.3223V5.32813Z" stroke-width="1.09893" stroke-linecap="round" stroke-linejoin="round" stroke="white" stroke-opacity="1"/>
+<path id="Vector_2" d="M2.66407 5.32813L7.9922 7.9922M7.9922 7.9922L13.3203 5.32813M7.9922 7.9922V13.9864" stroke-width="1.09893" stroke-linecap="round" stroke-linejoin="round" stroke="white" stroke-opacity="1"/>
 </g>
 </svg>

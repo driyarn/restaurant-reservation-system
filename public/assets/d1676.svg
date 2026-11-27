@@ -1,6 +1,6 @@
 <svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="15.9844" height="15.9844" viewBox="0 0 15.9844 15.9844" fill="none" xmlns="http://www.w3.org/2000/svg">
 <g id="Icon">
-<path id="Vector" d="M10.6563 5.32813C10.6563 6.79946 9.46352 7.9922 7.9922 7.9922C6.52088 7.9922 5.32813 6.79946 5.32813 5.32813C5.32813 3.85681 6.52088 2.66407 7.9922 2.66407C9.46352 2.66407 10.6563 3.85681 10.6563 5.32813Z" stroke-width="1.09893" stroke-linecap="round" stroke-linejoin="round" stroke="white" stroke-opacity="0.6"/>
-<path id="Vector_2" d="M2.66407 13.3203C2.93047 11.1891 4.26251 9.99025 7.9922 9.99025C11.7219 9.99025 13.0539 11.1891 13.3203 13.3203" stroke-width="1.09893" stroke-linecap="round" stroke-linejoin="round" stroke="white" stroke-opacity="0.6"/>
+<path id="Vector" d="M10.6563 5.32813C10.6563 6.79946 9.46352 7.9922 7.9922 7.9922C6.52088 7.9922 5.32813 6.79946 5.32813 5.32813C5.32813 3.85681 6.52088 2.66407 7.9922 2.66407C9.46352 2.66407 10.6563 3.85681 10.6563 5.32813Z" stroke-width="1.09893" stroke-linecap="round" stroke-linejoin="round" stroke="white" stroke-opacity="1"/>
+<path id="Vector_2" d="M2.66407 13.3203C2.93047 11.1891 4.26251 9.99025 7.9922 9.99025C11.7219 9.99025 13.0539 11.1891 13.3203 13.3203" stroke-width="1.09893" stroke-linecap="round" stroke-linejoin="round" stroke="white" stroke-opacity="1"/>
 </g>
 </svg>

@@ -11,6 +11,15 @@ export function accountingRoutes() {
   const r=Router();r.use(['/accounting','/expenses'],requireRole(...ADMIN_ROLES));
   async function report(req) {return buildReport(await readCommand(req,'accounting',reportFilters(req.query)));}
   r.get('/accounting',async(req,res)=>res.json({data:await report(req)}));
+  r.get('/accounting/summary',async(req,res)=>{const data=await report(req);res.json({data:{...data,transactions:undefined,reconciliation:undefined}});});
+  r.get('/accounting/transactions',async(req,res)=>{
+    const page=paging(req.query),data=await report(req),rows=data.transactions;
+    res.json({data:rows.slice(page.offset,page.offset+page.limit),meta:{total:rows.length,limit:page.limit,offset:page.offset}});
+  });
+  r.get('/accounting/reconciliation',async(req,res)=>{
+    const page=paging(req.query),data=await report(req),rows=[...data.reconciliation].sort((a,b)=>String(b.paid_at).localeCompare(String(a.paid_at))||String(a.id).localeCompare(String(b.id)));
+    res.json({data:rows.slice(page.offset,page.offset+page.limit),meta:{total:rows.length,limit:page.limit,offset:page.offset}});
+  });
   r.get('/accounting/export',async(req,res)=>{
     const format=parse(z.enum(['csv','xlsx']).default('csv'),req.query.format);
     const data=await report(req);
@@ -23,7 +32,9 @@ export function accountingRoutes() {
   });
   r.get('/expenses',async(req,res)=>{
     const {limit,offset}=paging(req.query);
-    const result=await req.db.from('expenses').select('*,packages(title),events(title)',{count:'exact'}).eq('voided',false).order('incurred_on',{ascending:false}).range(offset,offset+limit-1);
+    let query=req.db.from('expenses').select('*,packages(title),events(title)',{count:'exact'}).eq('voided',false).order('incurred_on',{ascending:false}).order('id').range(offset,offset+limit-1);
+    if(req.query.q){const term=parse(z.string().trim().min(1).max(120),req.query.q).replace(/[%,().:"\\*]/g,' ').trim();if(term)query=query.or(`description.ilike.%${term}%,category.ilike.%${term}%`);}
+    const result=await query;
     res.json({data:unwrap(result),meta:{total:result.count,limit,offset}});
   });
   r.post('/expenses',async(req,res)=>{

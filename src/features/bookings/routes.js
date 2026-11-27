@@ -17,13 +17,53 @@ export async function findBooking(req,id,extras='') {
 export function bookingRoutes() {
   const r=Router();
   r.get('/dashboard',async(req,res)=>res.json({data:await readCommand(req,'summary',req.query.kind?{kind:parse(bookingKind,req.query.kind)}:{})}));
+  r.get('/booking-counts',async(req,res)=>{
+    const kind=req.query.kind?parse(bookingKind,req.query.kind):null;
+    const statuses=['pending','confirmed','completed','cancelled'];
+    const counts=await Promise.all(statuses.map(async status=>{
+      let q=req.db.from('bookings').select('id',{count:'exact',head:true}).eq('status',status);
+      if(req.actor.role==='customer')q=q.eq('customer_id',req.actor.id);
+      if(kind)q=q.eq('kind',kind);
+      const result=await q;unwrap(result);return [status,result.count||0];
+    }));
+    res.json({data:Object.fromEntries(counts)});
+  });
+  r.get('/booking-calendar',async(req,res)=>{
+    const now=new Date();
+    const month=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit'}).format(now);
+    const [year,monthNumber]=month.split('-').map(Number);
+    const start=new Date(`${month}-01T00:00:00+08:00`);
+    const end=new Date(Date.UTC(year,monthNumber,1)-8*60*60*1000);
+    const result=await req.db.from('bookings').select('starts_at').neq('status','cancelled').gte('starts_at',start.toISOString()).lt('starts_at',end.toISOString()).limit(5000);
+    res.json({data:[...new Set(unwrap(result).map(row=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Manila',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(row.starts_at))))]});
+  });
   r.get('/bookings',async(req,res)=>{
     const {limit,offset}=paging(req.query);
-    let q=req.db.from('bookings').select(select,{count:'exact'}).order('created_at',{ascending:false}).range(offset,offset+limit-1);
+    const upcoming=req.query.upcoming==='true';
+    let q=req.db.from('bookings').select(select,{count:'exact'});
+    if(upcoming)q=q.order('starts_at',{ascending:true}).order('id');
+    else q=q.order('created_at',{ascending:false}).order('id');
     if(req.actor.role==='customer')q=q.eq('customer_id',req.actor.id);
     if(req.query.status)q=q.eq('status',parse(z.enum(['pending','confirmed','completed','cancelled']),req.query.status));
     if(req.query.kind)q=q.eq('kind',parse(bookingKind,req.query.kind));
-    const result=await q;const data=unwrap(result);
+    if(upcoming)q=q.gt('starts_at',new Date().toISOString()).neq('status','cancelled');
+    if(req.query.q){
+      const term=parse(z.string().trim().min(1).max(120),req.query.q).replace(/[%,().:"\\*]/g,' ').trim();
+      if(term){
+        const profileMatches=unwrap(await req.db.from('profiles').select('id').ilike('display_name',`%${term}%`).limit(1000));
+        const clauses=[`package_title.ilike.%${term}%`,`notes.ilike.%${term}%`];
+        if(z.uuid().safeParse(term).success)clauses.push(`id.eq.${term}`);
+        if(profileMatches.length)clauses.push(`customer_id.in.(${profileMatches.map(row=>row.id).join(',')})`);
+        q=q.or(clauses.join(','));
+      }
+    }
+    if(req.query.assistance==='true'){
+      const openRefunds=unwrap(await req.db.from('refund_requests').select('booking_id').in('status',['pending','approved']).limit(5000));
+      const clauses=['cancellation_request_id.not.is.null','reconciliation_required.eq.true'];
+      if(openRefunds.length)clauses.push(`id.in.(${openRefunds.map(row=>row.booking_id).join(',')})`);
+      q=q.or(clauses.join(','));
+    }
+    const result=await q.range(offset,offset+limit-1);const data=unwrap(result);
     res.json({data:data.map(bookingTotals),meta:{total:result.count,limit,offset}});
   });
   r.get('/bookings/:id',async(req,res)=>res.json({data:await findBooking(req,parse(uuid,req.params.id),',tickets(*)')}));

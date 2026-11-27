@@ -14,6 +14,16 @@ const schemas={packages:packageSchema,resources:resourceSchema,events:eventSchem
 export function catalogRoutes(clients) {
   const router=Router();
   const bucket=()=>clients.admin.storage.from('website-content');
+  router.get('/events/upcoming',async(req,res)=>{
+    const db=req.db||clients?.anonymous;
+    if(!db)throw new AppError(503,'NOT_CONFIGURED','Supabase is not configured.');
+    const availability=unwrap(await db.rpc('availability',{p_payload:{}}));
+    const ids=(availability.events||[]).filter(event=>Number(event.available_guests)>0).map(event=>event.event_id);
+    const {limit,offset}=paging(req.query);
+    if(!ids.length)return res.json({data:[],meta:{total:0,limit,offset}});
+    const result=await db.from('events').select('*,packages(*),resources(*)',{count:'exact'}).in('id',ids).order('starts_at',{ascending:true}).order('id').range(offset,offset+limit-1);
+    res.json({data:unwrap(result),meta:{total:result.count||0,limit,offset}});
+  });
   router.post('/packages/images',requireRole('super_admin'),raw({type:'image/*',limit:maxImageBytes}),async(req,res)=>{
     const type=imageType(req.body);
     if(!type||!req.is(type)||!await isDecodableImage(req.body,type))throw new AppError(415,'INVALID_IMAGE','Upload a valid JPEG, PNG, or WebP up to 8192 pixels per side and 16 Mi pixels total.');
@@ -43,9 +53,13 @@ export function catalogRoutes(clients) {
       const db=req.db || clients?.anonymous;
       if(!db)throw new AppError(503,'NOT_CONFIGURED','Supabase is not configured.');
       const {limit,offset}=paging(req.query);
-      let q=db.from(table).select(table==='events'?'*,packages(*),resources(*)':'*',{count:'exact'}).order(table==='events'?'starts_at':'created_at',{ascending:table==='events'}).range(offset,offset+limit-1);
+      let q=db.from(table).select(table==='events'?'*,packages(*),resources(*)':'*',{count:'exact'}).order(table==='events'?'starts_at':'created_at',{ascending:table==='events'}).order('id').range(offset,offset+limit-1);
       const managementRead=req.actor?.role==='super_admin'&&req.query.include_archived==='true';
       if(!managementRead)q=q.eq('archived',false);
+      if(table==='resources'&&req.query.active==='true')q=q.eq('active',true);
+      if(table!=='resources'&&req.query.published==='true')q=q.eq('published',true);
+      if(managementRead&&req.query.status){const status=parse(z.enum(['active','archived','all']),req.query.status);if(status!=='all')q=q.eq('archived',status==='archived');}
+      if(req.query.q){const term=parse(z.string().trim().min(1).max(120),req.query.q).replace(/[%,()"\\]/g,' ').trim();if(term)q=q.ilike(table==='resources'?'label':'title',`%${term}%`);}
       if(!ADMIN_ROLES.includes(req.actor?.role))q=q.eq(table==='resources'?'active':'published',true);
       const result=await q;const data=unwrap(result);
       res.json({data,meta:{total:result.count,limit,offset}});

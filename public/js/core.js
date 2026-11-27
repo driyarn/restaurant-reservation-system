@@ -2,7 +2,7 @@ import { contentDefaults } from './website-content.js';
 import {requestBusy} from './loading.js';
 export {buttonBusy,skeleton} from './loading.js';
 
-export const state = {client:null,session:null,user:null,authStorage:null,authenticating:false,accountLifecycleNotice:null,config:{},packages:[],events:[],resources:[],content:contentDefaults};
+export const state = {client:null,session:null,user:null,authStorage:null,authenticating:false,accountLifecycleNotice:null,config:{},packages:[],events:[],resources:[],catalogLoaded:false,content:contentDefaults};
 export const esc = value => String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const money = value => new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP'}).format(Number(value||0)/100);
 export const date = value => value ? new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'}).format(new Date(value)) : '—';
@@ -25,19 +25,28 @@ export function websiteText(key) {
 export const contentText = key => esc(websiteText(key));
 export const contentImage = key => esc(state.content?.images?.[key] ?? contentDefaults.images[key]);
 export const contactTelephone = () => websiteText('telephone').replace(/[^+\d]/g, '');
-export async function api(path,{method='GET',body,blob=false,contentType='application/json',button}={},retry=true){
+export async function api(path,{method='GET',body,blob=false,contentType='application/json',button,withMeta=false}={},retry=true){
  const release=requestBusy(path,{button});try{
  const headers={};if(state.session?.access_token)headers.Authorization=`Bearer ${state.session.access_token}`;if(body!==undefined)headers['Content-Type']=contentType;
  const payload=body!==undefined&&contentType==='application/json'?JSON.stringify(body):body;
  const response=await fetch('/api'+path,{method,headers,body:payload});
- if(response.status===401&&retry&&state.client){const {data,error}=await state.client.auth.refreshSession();if(!error&&data.session){state.session=data.session;return await api(path,{method,body,blob,contentType,button},false);}}
+ if(response.status===401&&retry&&state.client){const {data,error}=await state.client.auth.refreshSession();if(!error&&data.session){state.session=data.session;return await api(path,{method,body,blob,contentType,button,withMeta},false);}}
  if(response.ok&&blob)return await response.blob();let result;try{result=await response.json();}catch{throw new Error('The server returned an unexpected response. Please try again.');}
  if(!response.ok){const e=new Error(result.error?.message||'Unable to complete this request.');e.fields=result.error?.fields;e.code=result.error?.code;throw e;}
+ if(withMeta)return result;
  if(method==='GET'&&Array.isArray(result.data)&&result.meta?.total>result.data.length&&!/[?&](offset|limit)=/.test(path)){const rows=[...result.data];for(let offset=result.meta.limit||rows.length;offset<Math.min(result.meta.total,100000);offset+=200){const page=await api(path+(path.includes('?')?'&':'?')+`limit=200&offset=${offset}`);rows.push(...page);if(page.length<200)break;}return rows;}
  return result.data;
  }finally{release();}
 }
-export async function catalog(){const values=await Promise.all([api('/packages'),api('/events'),api('/resources')]);[state.packages,state.events,state.resources]=values.map(v=>Array.isArray(v)?v:[]);}
+export const pagedApi=(path,options={})=>api(path,{...options,withMeta:true});
+export function pagination({total=0,limit=10,offset=0}={},attribute='data-page-offset'){
+ const count=Math.max(0,Number(total)||0),size=Math.max(1,Number(limit)||10),start=Math.max(0,Number(offset)||0);
+ if(count<=size)return '';
+ const end=Math.min(start+size,count),previous=Math.max(0,start-size),next=start+size;
+ return `<nav class="audit-pagination" aria-label="Result pages"><button type="button" class="btn btn-sm btn-outline-primary" ${attribute}="${previous}" ${start===0?'disabled':''}>Previous</button><span class="small muted">${start+1}–${end} of ${count}</span><button type="button" class="btn btn-sm btn-outline-primary" ${attribute}="${next}" ${end>=count?'disabled':''}>Next</button></nav>`;
+}
+export async function catalog(){const values=await Promise.all([api('/packages'),api('/events'),api('/resources')]);[state.packages,state.events,state.resources]=values.map(v=>Array.isArray(v)?v:[]);state.catalogLoaded=true;}
+export async function ensureCatalog(){if(!state.catalogLoaded)await catalog();}
 export function badge(s){return `<span class="status status-${esc(s)}">${esc(s||'pending')}</span>`;}
 export function empty(label='Nothing here yet',detail='Your records will appear here as soon as they are available.'){return `<div class="empty"><span class="empty-symbol">◇</span><h3>${esc(label)}</h3><p>${esc(detail)}</p></div>`;}
 export function field(name,label,{type='text',value='',required=true,options,attrs='',help=''}={}){const id='f-'+name;return `<div class="mb-3"><label class="form-label" for="${id}">${esc(label)}</label>${options?`<select class="form-select" id="${id}" name="${esc(name)}" ${required?'required':''} ${attrs}>${options.map(o=>`<option value="${esc(o.value)}" ${String(o.value)===String(value)?'selected':''} ${required&&String(o.value)===''?'disabled hidden':''}>${esc(o.label)}</option>`).join('')}</select>`:type==='textarea'?`<textarea class="form-control" id="${id}" name="${esc(name)}" ${required?'required':''} maxlength="2000" ${attrs}>${esc(value)}</textarea>`:`${type==='password'?'<div class="password-field">':''}<input class="form-control" id="${id}" name="${esc(name)}" type="${type}" ${type==='datetime-local'?'step="900" '+(/\bmin\s*=/.test(attrs)?'':'min="1970-01-01T00:00"'):''} value="${esc(value)}" ${required?'required':''} ${attrs}>${type==='password'?`<button class="password-toggle" type="button" aria-label="Show ${esc(label.toLowerCase())}" aria-controls="${id}" aria-pressed="false" data-password-toggle><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="password-eye-slash" d="m3 3 18 18"/></svg></button></div>`:''}`}${help?`<div class="form-text">${esc(help)}</div>`:''}</div>`;}
