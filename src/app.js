@@ -37,7 +37,7 @@ export function createApp({config,clients=createClients(config),xendit}={}) {
     const publicRead=['/packages','/events','/resources','/availability'].includes(req.path)&&req.method==='GET';
     if(publicRead&&!req.headers.authorization)return next();
     if(req.path==='/webhooks/xendit')return next();
-    if(!/^\/(me|packages|events|resources|availability|bookings|dashboard|customers|users|tickets|payments|accounting|expenses|audit|settings)(\/|$)/.test(req.path))return next();
+    if(!/^\/(me|packages|events|resources|availability|bookings|booking-counts|booking-calendar|dashboard|customers|users|tickets|ticket-counts|payments|accounting|expenses|audit|settings)(\/|$)/.test(req.path))return next();
     return authMiddleware(clients)(req,res,next);
   });
   app.use('/api',lifecycleRoutes({config,clients}),catalogRoutes(clients),authRoutes({clients}),bookingRoutes(),userRoutes({clients,config}),ticketRoutes(),accountingRoutes(),auditRoutes(),contentRoutes(clients),paymentRoutes({config,clients,xendit}),contactRoutes({config}));
