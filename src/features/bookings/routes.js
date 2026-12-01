@@ -4,6 +4,8 @@ import { ADMIN_ROLES,OPERATIONAL_ROLES,requireRole } from '../../middleware/auth
 import { AppError,unwrap } from '../../lib/errors.js';
 import { command,readCommand } from '../../lib/commands.js';
 import { bookingSchema,bookingPatch,bookingKind,quoteSchema } from './schemas.js';
+import { createLifecycleMailer } from '../lifecycle/email.js';
+import { bookingEmail } from './email.js';
 const select='*,packages(*),events(*),resources(*),profiles!bookings_customer_id_fkey(id,display_name,phone),payments(*,refunds(*)),cancellation_requests!cancellation_requests_booking_id_fkey(*),refund_requests(*)';
 export function bookingTotals(booking) {
   const paid=(booking.payments||[]).filter(p=>p.status==='paid'&&!p.reconciliation_required).reduce((s,p)=>s+p.amount_centavos-(p.refunds||[]).reduce((n,r)=>n+r.amount_centavos,0),0);
@@ -14,8 +16,16 @@ export async function findBooking(req,id,extras='') {
   if(!row)throw new AppError(404,'NOT_FOUND','This booking is not available.');
   return bookingTotals(row);
 }
-export function bookingRoutes() {
+export function bookingRoutes({config,clients,sendMail=config?createLifecycleMailer(config):null}={}) {
   const r=Router();
+  async function emailCustomer(req,booking,kind){
+    if(!sendMail)return;
+    try{
+      let recipient=req.actor.id===booking.customer_id?req.actor.email:null;
+      if(!recipient&&clients?.admin){const result=await clients.admin.auth.admin.getUserById(booking.customer_id);recipient=result.data?.user?.email;}
+      if(recipient)await sendMail({...bookingEmail(booking,kind,config.appUrl),to:recipient,messageId:`<booking-${kind}-${booking.id}@notifications.local>`});
+    }catch{console.warn('Booking email delivery failed.',{bookingId:booking.id,kind});}
+  }
   r.get('/dashboard',async(req,res)=>res.json({data:await readCommand(req,'summary',req.query.kind?{kind:parse(bookingKind,req.query.kind)}:{})}));
   r.get('/booking-counts',async(req,res)=>{
     const kind=req.query.kind?parse(bookingKind,req.query.kind):null;
@@ -71,7 +81,10 @@ export function bookingRoutes() {
   r.post('/bookings',async(req,res)=>{
     const body=parse(bookingSchema,req.body);
     if(req.actor.role==='customer'&&body.customer_id&&body.customer_id!==req.actor.id)throw new AppError(403,'FORBIDDEN','You may only create your own bookings.');
-    res.status(201).json({data:await command(req,'create_booking',body)});
+    const data=await command(req,'create_booking',body);
+    const booking=await findBooking(req,data.id);
+    await emailCustomer(req,booking,'receipt');
+    res.status(201).json({data});
   });
   r.patch('/bookings/:id',async(req,res)=>res.json({data:await command(req,'update_booking',{...parse(bookingPatch,req.body),id:parse(uuid,req.params.id)})}));
   r.post('/bookings/:id/cancel',requireRole('customer',...ADMIN_ROLES),async(req,res)=>res.json({data:await command(req,'cancel_booking',{...parse(z.object({reason:text(1000)}).strict(),req.body),id:parse(uuid,req.params.id)})}));
@@ -85,7 +98,7 @@ export function bookingRoutes() {
     res.json({data:unwrap(await req.db.rpc('refund_request_command',{p_action:`${decision}_refund_request`,p_payload:{id:parse(uuid,req.params.id),request_id:parse(uuid,req.params.requestId),...body}}))});
   });
   for(const decision of ['approve','decline'])r.post(`/bookings/:id/cancellation/:requestId/${decision}`,requireRole(...ADMIN_ROLES),async(req,res)=>res.json({data:await command(req,`${decision}_cancellation`,{...parse(z.object({reason:text(1000)}).strict(),req.body),id:parse(uuid,req.params.id),request_id:parse(uuid,req.params.requestId)})}));
-  for(const action of ['confirm','complete'])r.post(`/bookings/:id/${action}`,requireRole(...OPERATIONAL_ROLES),async(req,res)=>res.json({data:await command(req,`${action}_booking`,{id:parse(uuid,req.params.id)})}));
+  for(const action of ['confirm','complete'])r.post(`/bookings/:id/${action}`,requireRole(...OPERATIONAL_ROLES),async(req,res)=>{const id=parse(uuid,req.params.id);const data=await command(req,`${action}_booking`,{id});if(action==='confirm')await emailCustomer(req,await findBooking(req,id),'confirmed');res.json({data});});
   r.get('/customers',requireRole(...OPERATIONAL_ROLES),async(req,res)=>{
     const {limit,offset}=paging(req.query);
     const result=await req.db.from('profiles').select('id,display_name,phone,active,role',{count:'exact'}).eq('role','customer').eq('active',true).order('display_name').range(offset,offset+limit-1);
