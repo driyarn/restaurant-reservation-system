@@ -5,6 +5,8 @@ import { AppError, unwrap } from '../../lib/errors.js';
 import { command } from '../../lib/commands.js';
 import { createXendit, phpToCentavos } from './xendit.js';
 import { verifyXenditWebhook } from './webhook.js';
+import { createLifecycleMailer } from '../lifecycle/email.js';
+import { refundEmail } from './email.js';
 
 const key = z.string().min(8).max(128).regex(/^[A-Za-z0-9_-]+$/);
 const cashInput = z.object({ amount_centavos: amount, idempotency_key: key }).strict();
@@ -27,7 +29,7 @@ async function providerRead(operation, { refund = false } = {}) {
   }
 }
 
-export function paymentRoutes({ config = {}, clients, xendit } = {}) {
+export function paymentRoutes({ config = {}, clients, xendit, sendMail=config.smtp?.configured?createLifecycleMailer(config):null } = {}) {
   const r = Router();
   const sessions = xendit || createXendit({ secretKey: config.xenditSecretKey, baseUrl: config.appUrl });
   function ready() {
@@ -37,6 +39,21 @@ export function paymentRoutes({ config = {}, clients, xendit } = {}) {
     // Read-only verification does not create a checkout or receive a webhook.
     if (!clients?.admin || (!xendit && !config.xenditSecretKey)) {
       throw new AppError(503, 'REFUND_CONFIGURATION', 'Refund verification requires the server Xendit API key and administrator database connection. Ask an administrator to review the server configuration.');
+    }
+  }
+  async function notifyCustomer(payment, refund, req) {
+    if (!sendMail) return;
+    try {
+      const authUser = await clients?.admin?.auth.admin.getUserById(payment.bookings.customer_id);
+      const recipient = authUser?.data?.user?.email;
+      if (!recipient) return;
+      const booking = unwrap(await req.db.from('bookings')
+        .select('id,kind,customer_id,package_title,starts_at,ends_at,guests,total_centavos,status,events(title,venue),packages(title),resources(label),profiles!bookings_customer_id_fkey(display_name)')
+        .eq('id', payment.booking_id).maybeSingle());
+      if (!booking) return;
+      await sendMail({ ...refundEmail({ booking, refund }, config.appUrl), to: recipient, messageId: `<refund-${refund.id}@notifications.local>` });
+    } catch {
+      console.warn('Refund email delivery failed.', { bookingId: payment.booking_id, refundId: refund.id });
     }
   }
 
@@ -119,6 +136,11 @@ export function paymentRoutes({ config = {}, clients, xendit } = {}) {
     const payment = unwrap(await req.db.from('payments').select('*,bookings!inner(id,customer_id)').eq('id', payment_id).maybeSingle());
     if (!payment) throw new AppError(404, 'NOT_FOUND', 'This payment is not available.');
     if (payment.status !== 'paid') throw new AppError(409, 'PAYMENT_STATE', 'Only a confirmed payment can be refunded.');
+    const duplicate = unwrap(await req.db.from('refunds').select('*').eq('payment_id', payment_id).eq('idempotency_key', body.idempotency_key).maybeSingle());
+    if (duplicate?.id && duplicate.id !== payment_id) {
+      await notifyCustomer(payment, duplicate, req);
+      return res.status(201).json({ data: duplicate });
+    }
     if (payment.method === 'xendit') {
       if (!ADMIN_ROLES.includes(req.actor.role)) throw new AppError(403, 'FORBIDDEN', 'An administrator must reconcile online refunds.');
       if (!body.provider_refund_id) throw new AppError(400, 'REFUND_REFERENCE_REQUIRED', 'Enter the confirmed provider refund reference.');
@@ -132,13 +154,16 @@ export function paymentRoutes({ config = {}, clients, xendit } = {}) {
       const confirmed = unwrap(await clients.admin.rpc('finalize_provider_refund', { p_payload: {
         payment_id, ...body, actor_id: req.actor.id,
       } }));
+      await notifyCustomer(payment,confirmed,req);
       return res.status(201).json({ data: confirmed });
     } else if (payment.method !== 'cash' || body.provider_refund_id) {
       throw new AppError(400, 'INVALID_REFUND_METHOD', 'A cash refund cannot use an online provider reference.');
     }
     // The database locks the booking/payment and enforces policy entitlement,
     // cumulative refund limits, review authority and the idempotency key.
-    res.status(201).json({ data: await command(req, 'record_refund', { payment_id, ...body }) });
+    const refund=await command(req, 'record_refund', { payment_id, ...body });
+    await notifyCustomer(payment,refund,req);
+    res.status(201).json({ data: refund });
   });
 
   r.post('/webhooks/xendit', async (req, res) => {
