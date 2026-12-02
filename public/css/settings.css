@@ -2,6 +2,72 @@
   background-image: var(--home-hero-image, url('/assets/1732c.png'));
 }
 
+@media (min-width: 801px) {
+  .public-home .home-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    align-items: center;
+    justify-content: initial;
+    gap: clamp(14px, 2vh, 24px) clamp(24px, 4vw, 64px);
+    height: auto;
+    min-height: calc(100dvh - var(--public-header-height));
+    padding: clamp(24px, 4vh, 52px) clamp(24px, 4vw, 64px);
+  }
+  .public-home .home-copy {
+    grid-column: 2;
+    grid-row: 1;
+    width: 100%;
+    min-width: 0;
+    align-self: center;
+  }
+  .public-home .home-copy h1 {
+    font-size: clamp(48px, 6vw, 88px);
+    line-height: 1.02;
+    overflow-wrap: anywhere;
+  }
+  .public-home .home-copy h1 span {
+    font-size: clamp(34px, 4.2vw, 62px);
+    line-height: 1.08;
+    white-space: normal;
+  }
+  .public-home .home-copy > p:not(.home-kicker) {
+    max-width: 58ch;
+    font-size: clamp(14px, 1.25vw, 18px);
+    line-height: 1.45;
+    margin: clamp(12px, 2vh, 20px) 0 0;
+  }
+  .public-home .home-book {
+    width: min(100%, 420px);
+    margin: clamp(16px, 2.5vh, 28px) auto 0;
+    padding: clamp(12px, 1.6vw, 20px);
+    font-size: clamp(22px, 2.5vw, 36px);
+  }
+  .public-home .features {
+    position: static;
+    grid-column: 2;
+    grid-row: 2;
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(8px, 1vw, 16px);
+  }
+  .public-home .features > div { min-width: 0; }
+  .public-home .features strong,
+  .public-home .features p { overflow-wrap: anywhere; }
+  .public-home .home-hero:has(.home-announcements) {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .public-home .home-announcements { grid-column: 1 / -1; grid-row: 1; width: 100%; }
+  .public-home .home-hero:has(.home-announcements) .home-copy {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: center;
+    margin-top: 0;
+  }
+  .public-home .home-hero:has(.home-announcements) .features { grid-column: 2; grid-row: 3; }
+}
+
 @media (max-width: 800px) {
   .home-hero {
     background-image: linear-gradient(90deg, #083c3220, #083c3290), var(--home-hero-image, url('/assets/1732c.png'));
